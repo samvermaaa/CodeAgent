@@ -1,0 +1,29 @@
+# Secrets — never commit
+.env
+**/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+.pytest_cache/
+dist/
+build/
+
+# Generated / local runtime artifacts
+chroma_db/
+**/chroma_db/
+codeagent/eval/eval_results.csv
+codeagent/eval/pytest_run.log
+
+# External data source (clone per README)
+data/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
