@@ -81,6 +81,7 @@
 .bench__row i { display: block; height: 28px; width: calc(var(--v) * 100%); background: rgb(238 240 243 / .22); border-radius: 2px; }
 .bench__row.is-best i { background: #5a68ff; }
 .bench__row b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.agent-bench .facts b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .bench__table { width: 100%; margin-top: 18px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .bench__table th, .bench__table td { text-align: left; padding: 10px 0; border-top: 1px solid rgb(238 240 243 / .14); font-weight: 400; }
 .bench__table thead th { color: var(--muted); font-size: var(--t-small); }
@@ -101,6 +102,6 @@
 .providers img { width: 40px; height: 40px; }
 /* a phone keeps the four surfaces in two screens: the terminal keeps its height, the other three panels are cut lower */
 @media (max-width: 639px) {
-  #surfaces .card:not(:first-child) .panel, #surfaces .grid + .grid .panel { --p-h: 196px; }
+  #surfaces .panel:not(.ui-term) { --p-h: 196px; }
   #surfaces .section-head .muted { display: none; }
 }
