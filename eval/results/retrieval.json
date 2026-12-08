@@ -1,0 +1,7196 @@
+{
+ "configs": {
+  "v1-baseline": {
+   "cobra": {
+    "hit@1": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr@10": 0.0,
+    "query_ms": 22.8,
+    "index_s": 39.5,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "site/content/completions/bash.md",
+       "README.md",
+       "site/content/completions/fish.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/completions/zsh.md",
+       "site/content/completions/_index.md",
+       "README.md",
+       "site/content/active_help.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/user_guide.md",
+       "site/content/completions/zsh.md",
+       "site/content/completions/bash.md",
+       "site/content/completions/powershell.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/man.md",
+       "site/content/docgen/yaml.md",
+       "site/content/docgen/rest.md",
+       "README.md",
+       "site/content/docgen/md.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/completions/zsh.md",
+       "site/content/completions/_index.md",
+       "README.md",
+       "site/content/active_help.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md",
+       "site/content/user_guide.md",
+       "site/content/active_help.md",
+       "site/content/completions/bash.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/completions/bash.md",
+       "site/content/completions/_index.md",
+       "site/content/completions/fish.md",
+       "README.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "site/content/active_help.md",
+       "site/content/docgen/rest.md",
+       "CONDUCT.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/active_help.md",
+       "README.md",
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "README.md",
+       "site/content/active_help.md",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md",
+       "site/content/active_help.md",
+       "site/content/user_guide.md",
+       "site/content/completions/bash.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "site/content/completions/powershell.md",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/md.md",
+       "site/content/docgen/rest.md",
+       "site/content/docgen/_index.md",
+       "site/content/completions/zsh.md",
+       "site/content/docgen/yaml.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "README.md",
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md",
+       "site/content/active_help.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/fish.md",
+       "site/content/user_guide.md",
+       "site/content/completions/zsh.md",
+       "site/content/completions/bash.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.4,
+    "hit@5": 0.85,
+    "hit@10": 1.0,
+    "mrr@10": 0.601,
+    "query_ms": 14.3,
+    "index_s": 20.9,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "README.md",
+       "scripts/check_replies.py",
+       "app/automation/reply_classifier.py",
+       "app/inbox/service.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/database/workspace_models.py",
+       "app/automation/scheduler.py",
+       "app/imports/__init__.py",
+       "app/automation/__init__.py",
+       "app/imports/processor.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/logging_system/automation_log.py",
+       "README.md",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/routes.py",
+       "app/inbox/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.14285714285714285
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "app/tracking/__init__.py",
+       "README.md",
+       "app/ai/__init__.py",
+       "app/ai/email_generator.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/automation/followup_engine.py",
+       "scripts/run_followups.py",
+       "app/automation/scheduler.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "scripts/check_replies.py",
+       "app/automation/scheduler.py",
+       "app/inbox/service.py",
+       "README.md",
+       "app/email/mailer.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/email/mailer.py",
+       "scripts/check_replies.py",
+       "app/imports/processor.py",
+       "app/database/new_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/__init__.py",
+       "README.md",
+       "app/logging_system/automation_log.py",
+       "app/enrichment/engine.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "scripts/check_replies.py",
+       "app/bounce/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/experiments/service.py",
+       "app/database/models.py",
+       "app/automation/followup_engine.py",
+       "app/logging_system/automation_log.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/models.py",
+       "app/database/workspace_models.py",
+       "app/database/db.py",
+       "app/database/__init__.py",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/email/mailer.py",
+       "app/inbox/service.py",
+       "scripts/send_intros.py",
+       "app/bounce/service.py",
+       "app/email/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/database/db.py",
+       "app/workspace/service.py",
+       "app/dashboard/routes.py",
+       "app/database/workspace_models.py",
+       "app/workspace/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/__init__.py",
+       "app/tracking/routes.py",
+       "README.md",
+       "app/email/mailer.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/workspace/routes.py",
+       "README.md",
+       "app/api/campaign_routes.py",
+       "app/database/workspace_models.py",
+       "app/experiments/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/routes.py",
+       "app/auth/service.py",
+       "README.md",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/webhooks/routes.py",
+       "app/database/workspace_models.py",
+       "app/webhooks/webhooks.py",
+       "app/database/new_models.py",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/database/models.py",
+       "app/ai/email_generator.py",
+       "app/automation/followup_engine.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1111111111111111
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/timeline/routes.py",
+       "app/email/mailer.py",
+       "README.md",
+       "app/tracking/routes.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.14285714285714285
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/database/workspace_models.py",
+       "app/logging_system/automation_log.py",
+       "README.md",
+       "app/dashboard/routes.py",
+       "app/automation/scheduler.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr@10": 0.0,
+    "query_ms": 14.0,
+    "index_s": 10.8,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "AGENTS.md",
+       "package.json"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "AGENTS.md",
+       "package.json"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "AGENTS.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "package.json",
+       "AGENTS.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "AGENTS.md",
+       "package.json",
+       "tsconfig.json"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "AGENTS.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.16,
+    "hit@5": 0.34,
+    "hit@10": 0.4,
+    "mrr@10": 0.24
+   }
+  },
+  "bm25-no-prior": {
+   "cobra": {
+    "hit@1": 0.333,
+    "hit@5": 0.933,
+    "hit@10": 1.0,
+    "mrr@10": 0.546,
+    "query_ms": 0.2,
+    "index_s": 0.7,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "args.go",
+       "doc/man_docs_test.go",
+       "command.go",
+       "command_test.go",
+       "completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "args.go",
+       "args_test.go",
+       "zsh_completions.go",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/bash.md",
+       "bash_completionsV2.go",
+       "completions.go",
+       "bash_completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "site/content/docgen/man.md",
+       "site/content/docgen/md.md",
+       "site/content/docgen/rest.md",
+       "doc/man_examples_test.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "flag_groups.go",
+       "flag_groups_test.go",
+       "completions_test.go",
+       "command.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "site/content/completions/_index.md",
+       "completions.go",
+       "completions_test.go",
+       "site/content/completions/bash.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "CONTRIBUTING.md",
+       "site/content/user_guide.md",
+       "flag_groups.go",
+       "SECURITY.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command_test.go",
+       "site/content/user_guide.md",
+       "command.go",
+       "cobra.go",
+       "command_win.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "command_test.go",
+       "active_help_test.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "site/content/user_guide.md",
+       "command.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md",
+       "site/content/active_help.md",
+       "zsh_completions.go",
+       "zsh_completions_test.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "site/content/user_guide.md",
+       "active_help_test.go",
+       "fish_completions_test.go",
+       "bash_completions_test.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1111111111111111
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/docgen/_index.md",
+       "site/content/docgen/md.md",
+       "doc/md_docs.go",
+       "site/content/docgen/rest.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command_win.go",
+       "site/content/user_guide.md",
+       "README.md",
+       "site/content/completions/_index.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/fish.md",
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "fish_completions.go",
+       "completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.4,
+    "hit@5": 0.85,
+    "hit@10": 0.95,
+    "mrr@10": 0.548,
+    "query_ms": 0.2,
+    "index_s": 0.7,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "README.md",
+       "app/database/workspace_models.py",
+       "app/automation/reply_classifier.py",
+       "app/settings/templates/settings/settings.html"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/imports/__init__.py",
+       "app/imports/processor.py",
+       "app/logging_system/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/templates/leads/import.html",
+       "app/imports/processor.py",
+       "app/personalization/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "README.md",
+       "app/clients/templates/clients/profile.html",
+       "app/ai/email_generator.py",
+       "app/personalization/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "README.md",
+       "data/reply_keywords.json",
+       "scripts/run_followups.py",
+       "app/automation/followup_engine.py",
+       "app/automation/scheduler.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/inbox/service.py",
+       "scripts/check_replies.py",
+       "app/leads/templates/leads/import.html",
+       "app/ai/email_generator.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/database/workspace_models.py",
+       "app/inbox/service.py",
+       "app/timeline/service.py",
+       "app/database/new_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/engine.py",
+       "data/reply_keywords.json",
+       "app/personalization/service.py",
+       "app/ai/email_generator.py",
+       "app/automation/followup_engine.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/database/new_models.py",
+       "README.md",
+       "scripts/check_replies.py",
+       "app/bounce/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/timeline/service.py",
+       "app/experiments/service.py",
+       "app/experiments/routes.py",
+       "app/database/new_models.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/models.py",
+       "app/database/workspace_models.py",
+       "app/database/db.py",
+       "app/workspace/service.py",
+       "app/database/new_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "templates/emails/saas_followup1.txt",
+       "app/settings/routes.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "app/workspace/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/dashboard/templates/workspaces.html",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py",
+       "README.md",
+       "app/auth/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.16666666666666666
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/email/mailer.py",
+       "README.md",
+       "app/dashboard/templates/index.html"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/experiments/routes.py",
+       "app/workspace/routes.py",
+       "app/api/routes.py",
+       "app/inbox/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/service.py",
+       "app/database/new_models.py",
+       "app/auth/routes.py",
+       "requirements.txt",
+       "app/settings/templates/settings/settings.html"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/settings/routes.py",
+       "app/email/mailer.py",
+       "app/webhooks/webhooks.py",
+       "app/database/workspace_models.py",
+       "app/webhooks/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/automation/followup_engine.py",
+       "scripts/send_intros.py",
+       "app/ai/email_generator.py",
+       "app/email/mailer.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/clients/templates/clients/profile.html",
+       "app/leads/templates/leads/list.html",
+       "app/timeline/routes.py",
+       "app/timeline/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/automation/__init__.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.067,
+    "hit@5": 0.6,
+    "hit@10": 0.8,
+    "mrr@10": 0.274,
+    "query_ms": 0.4,
+    "index_s": 1.1,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/core/retry-timing.ts",
+       "test/retry-timing.ts",
+       "source/types/options.ts",
+       "readme.md",
+       "test/retry.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "test/retry-decisions.ts",
+       "test/retry.ts",
+       "readme.md",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/utils/normalize.ts",
+       "test/retry.ts",
+       "test/hooks.ts",
+       "test-d/retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "test/retry.ts",
+       "test/resilience.ts",
+       "test/hooks.ts",
+       "test/response-consumption.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "test/hooks.ts",
+       "test/errors.ts",
+       "readme.md",
+       "source/errors/NonError.ts",
+       "source/errors/HTTPError.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "test/hooks.ts",
+       "test/main.ts",
+       "source/types/ky.ts",
+       "source/types/retry.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.16666666666666666
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "test/retry.ts",
+       "readme.md",
+       "source/errors/NetworkError.ts",
+       "test/stream.ts",
+       "source/types/hooks.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "test/hooks.ts",
+       "test/main.ts",
+       "test/context.ts",
+       "test/merge.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/core/constants.ts",
+       "source/utils/body.ts",
+       "test/resilience.ts",
+       "test/http-error.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/utils/body.ts",
+       "test/stream.ts",
+       "source/types/options.ts",
+       "test/main.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "test/resilience.ts",
+       "test/retry.ts",
+       "test/http-error.ts",
+       "test/retry-options.ts",
+       "test/hooks.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "test/retry.ts",
+       "test/main.ts",
+       "source/types/options.ts",
+       "source/types/ky.ts",
+       "test-d/method-options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "test-d/normalized-options.ts",
+       "test/browser.ts",
+       "test-d/fetch-extensions.ts",
+       "source/types/options.ts",
+       "test-d/hooks.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.16666666666666666
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/utils/type-guards.ts",
+       "test/retry.ts",
+       "test/hooks.ts",
+       "source/errors/ForceRetryError.ts",
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "test/main.ts",
+       "source/errors/SchemaValidationError.ts",
+       "source/types/ResponsePromise.ts",
+       "readme.md",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.28,
+    "hit@5": 0.8,
+    "hit@10": 0.92,
+    "mrr@10": 0.466
+   }
+  },
+  "bm25": {
+   "cobra": {
+    "hit@1": 0.6,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr@10": 0.744,
+    "query_ms": 0.4,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "args.go",
+       "command.go",
+       "completions.go",
+       "powershell_completions.go",
+       "bash_completionsV2.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "args.go",
+       "zsh_completions.go",
+       "command.go",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "bash_completionsV2.go",
+       "site/content/completions/_index.md",
+       "completions.go",
+       "bash_completions.go",
+       "shell_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "site/content/docgen/man.md",
+       "site/content/docgen/md.md",
+       "site/content/docgen/rest.md",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "flag_groups.go",
+       "site/content/user_guide.md",
+       "flag_groups_test.go",
+       "command.go",
+       "completions_test.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "site/content/completions/_index.md",
+       "completions.go",
+       "flag_groups.go",
+       "command.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "flag_groups.go",
+       "CONTRIBUTING.md",
+       "site/content/user_guide.md",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "command_test.go",
+       "cobra.go",
+       "command_win.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "completions.go",
+       "zsh_completions.go",
+       "doc/yaml_docs.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "site/content/user_guide.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md",
+       "site/content/active_help.md",
+       "zsh_completions.go",
+       "completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "site/content/user_guide.md",
+       "active_help.go",
+       "completions.go",
+       "bash_completionsV2.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "site/content/docgen/_index.md",
+       "site/content/docgen/md.md",
+       "doc/md_docs.go",
+       "site/content/docgen/rest.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command_win.go",
+       "site/content/user_guide.md",
+       "powershell_completions.go",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "fish_completions.go",
+       "site/content/completions/fish.md",
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.4,
+    "hit@5": 0.9,
+    "hit@10": 0.95,
+    "mrr@10": 0.599,
+    "query_ms": 0.3,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/database/workspace_models.py",
+       "app/automation/reply_classifier.py",
+       "app/timeline/service.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/imports/__init__.py",
+       "app/imports/processor.py",
+       "app/logging_system/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "app/imports/processor.py",
+       "app/leads/templates/leads/import.html",
+       "app/personalization/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "app/ai/email_generator.py",
+       "app/personalization/service.py",
+       "README.md",
+       "app/experiments/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "data/reply_keywords.json",
+       "scripts/run_followups.py",
+       "app/automation/followup_engine.py",
+       "README.md",
+       "app/automation/scheduler.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "README.md",
+       "scripts/check_replies.py",
+       "app/ai/email_generator.py",
+       "app/automation/scheduler.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/database/workspace_models.py",
+       "app/inbox/service.py",
+       "app/timeline/service.py",
+       "app/database/new_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/engine.py",
+       "data/reply_keywords.json",
+       "app/personalization/service.py",
+       "app/ai/email_generator.py",
+       "app/automation/followup_engine.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/database/new_models.py",
+       "scripts/check_replies.py",
+       "app/bounce/service.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/timeline/service.py",
+       "app/experiments/service.py",
+       "app/experiments/routes.py",
+       "app/database/new_models.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/models.py",
+       "app/database/workspace_models.py",
+       "app/database/db.py",
+       "app/workspace/service.py",
+       "app/database/new_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/settings/routes.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "app/workspace/routes.py",
+       "templates/emails/saas_followup1.txt"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/database/new_models.py",
+       "app/database/workspace_models.py",
+       "app/dashboard/templates/workspaces.html",
+       "app/auth/service.py",
+       "app/workspace/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/email/mailer.py",
+       "app/logging_system/__init__.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/experiments/routes.py",
+       "app/workspace/routes.py",
+       "app/api/routes.py",
+       "app/inbox/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/service.py",
+       "app/database/new_models.py",
+       "app/auth/routes.py",
+       "requirements.txt",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/settings/routes.py",
+       "app/email/mailer.py",
+       "app/webhooks/webhooks.py",
+       "app/database/workspace_models.py",
+       "app/webhooks/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "scripts/send_intros.py",
+       "README.md",
+       "app/ai/email_generator.py",
+       "app/email/mailer.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/timeline/routes.py",
+       "app/timeline/service.py",
+       "README.md",
+       "app/clients/clients.py",
+       "app/clients/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/automation/__init__.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1111111111111111
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.267,
+    "hit@5": 0.8,
+    "hit@10": 1.0,
+    "mrr@10": 0.494,
+    "query_ms": 0.6,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/core/retry-timing.ts",
+       "source/types/options.ts",
+       "source/types/hooks.ts",
+       "source/types/ky.ts",
+       "source/core/constants.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "test-d/normalized-options.ts",
+       "source/utils/normalize.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/utils/normalize.ts",
+       "test-d/retry.ts",
+       "test-d/normalized-options.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/types/options.ts",
+       "source/core/constants.ts",
+       "source/index.ts",
+       "source/utils/body.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.125
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "source/errors/NonError.ts",
+       "source/errors/HTTPError.ts",
+       "readme.md",
+       "test/hooks.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "source/types/ky.ts",
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "source/utils/merge.ts",
+       "source/types/options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "source/errors/NetworkError.ts",
+       "source/types/hooks.ts",
+       "source/types/retry.ts",
+       "source/types/options.ts",
+       "source/utils/type-guards.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.125
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/types/ResponsePromise.ts",
+       "test-d/hooks.ts",
+       "source/utils/merge.ts",
+       "source/types/hooks.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/core/constants.ts",
+       "readme.md",
+       "source/utils/body.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/types/options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/types/options.ts",
+       "readme.md",
+       "source/core/Ky.ts",
+       "test/stream.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/types/ky.ts",
+       "source/core/constants.ts",
+       "test/resilience.ts",
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.125
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/options.ts",
+       "source/types/ky.ts",
+       "test-d/method-options.ts",
+       "source/utils/normalize.ts",
+       "source/types/retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "test-d/normalized-options.ts",
+       "test-d/fetch-extensions.ts",
+       "source/types/options.ts",
+       "test-d/hooks.ts",
+       "source/types/hooks.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/utils/type-guards.ts",
+       "source/errors/ForceRetryError.ts",
+       "source/core/constants.ts",
+       "source/index.ts",
+       "source/types/ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "source/errors/SchemaValidationError.ts",
+       "source/types/ResponsePromise.ts",
+       "test/main.ts",
+       "source/core/Ky.ts",
+       "source/types/options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.42,
+    "hit@5": 0.9,
+    "hit@10": 0.98,
+    "mrr@10": 0.611
+   }
+  },
+  "dense-minilm": {
+   "cobra": {
+    "hit@1": 0.733,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr@10": 0.839,
+    "query_ms": 20.3,
+    "index_s": 34.3,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "doc/util.go",
+       "doc/man_docs.go",
+       "completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "args.go",
+       "command.go",
+       "site/content/user_guide.md",
+       "flag_groups.go",
+       "zsh_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "bash_completionsV2.go",
+       "bash_completions.go",
+       "completions.go",
+       "shell_completions.go",
+       "command.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "site/content/docgen/man.md",
+       "doc/md_docs.go",
+       "doc/rest_docs.go",
+       "doc/yaml_docs.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "flag_groups.go",
+       "command.go",
+       "completions.go",
+       "bash_completions.go",
+       "args.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "completions.go",
+       "bash_completionsV2.go",
+       "shell_completions.go",
+       "bash_completions.go",
+       "command.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "doc/util.go",
+       "site/content/user_guide.md",
+       "completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "cobra.go",
+       "fish_completions.go",
+       "shell_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "completions.go",
+       "active_help.go",
+       "site/content/active_help.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "completions.go",
+       "bash_completions.go",
+       "doc/util.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "zsh_completions.go",
+       "completions.go",
+       "site/content/completions/zsh.md",
+       "site/content/completions/_index.md",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/active_help.md",
+       "active_help.go",
+       "completions.go",
+       "bash_completionsV2.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/_index.md",
+       "site/content/docgen/md.md",
+       "site/content/user_guide.md",
+       "doc/md_docs.go",
+       "README.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "command_win.go",
+       "cobra.go",
+       "command.go",
+       "completions.go",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "fish_completions.go",
+       "site/content/completions/fish.md",
+       "completions.go",
+       "site/content/completions/_index.md",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.6,
+    "hit@5": 0.9,
+    "hit@10": 0.95,
+    "mrr@10": 0.75,
+    "query_ms": 23.7,
+    "index_s": 31.7,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/automation/reply_classifier.py",
+       "scripts/check_replies.py",
+       "app/automation/keyword_classifier.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/automation/__init__.py",
+       "app/imports/processor.py",
+       "app/imports/__init__.py",
+       "app/database/workspace_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/templates/leads/routes.py",
+       "app/leads/routes.py",
+       "app/logging_system/automation_log.py",
+       "app/leads/templates/leads/import.html",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.16666666666666666
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "app/ai/__init__.py",
+       "app/email/mailer.py",
+       "app/email/__init__.py",
+       "scripts/run_followups.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "scripts/run_followups.py",
+       "app/automation/followup_engine.py",
+       "app/automation/scheduler.py",
+       "app/ai/email_generator.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "scripts/check_replies.py",
+       "app/automation/scheduler.py",
+       "app/inbox/routes.py",
+       "app/ai/email_generator.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/database/new_models.py",
+       "scripts/run_followups.py",
+       "scripts/check_replies.py",
+       "app/imports/processor.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/__init__.py",
+       "app/enrichment/engine.py",
+       "app/logging_system/automation_log.py",
+       "app/personalization/service.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/bounce/service.py",
+       "app/email/mailer.py",
+       "app/database/models.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/experiments/service.py",
+       "app/database/new_models.py",
+       "app/leads/templates/leads/routes.py",
+       "app/database/models.py",
+       "app/leads/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/new_models.py",
+       "app/database/workspace_models.py",
+       "app/database/db.py",
+       "app/database/__init__.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/email/mailer.py",
+       "scripts/run_followups.py",
+       "app/email/__init__.py",
+       "app/automation/followup_engine.py",
+       "app/inbox/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/database/workspace_models.py",
+       "app/workspace/service.py",
+       "app/workspace/routes.py",
+       "app/dashboard/routes.py",
+       "app/dashboard/templates/workspaces.html"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/email/mailer.py",
+       "app/email/__init__.py",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/workspace/routes.py",
+       "app/dashboard/routes.py",
+       "app/experiments/routes.py",
+       "app/workspace/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/service.py",
+       "app/auth/routes.py",
+       "app/settings/templates/settings/settings.html",
+       "app/database/new_models.py",
+       "app/logging_system/automation_log.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py",
+       "app/database/new_models.py",
+       "app/email/mailer.py",
+       "app/tracking/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "app/database/models.py",
+       "README.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/database/new_models.py",
+       "app/timeline/routes.py",
+       "app/timeline/service.py",
+       "app/tracking/routes.py",
+       "app/automation/scheduler.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/logging_system/automation_log.py",
+       "app/workspace/routes.py",
+       "app/database/workspace_models.py",
+       "app/settings/__init__.py",
+       "app/api/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.6,
+    "hit@5": 0.933,
+    "hit@10": 1.0,
+    "mrr@10": 0.76,
+    "query_ms": 26.1,
+    "index_s": 61.8,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/core/retry-timing.ts",
+       "source/types/options.ts",
+       "source/core/constants.ts",
+       "source/types/retry.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "source/core/constants.ts",
+       "source/core/retry-timing.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/utils/normalize.ts",
+       "source/types/retry.ts",
+       "source/types/options.ts",
+       "source/utils/body.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/types/options.ts",
+       "source/utils/timeout.ts",
+       "source/errors/TimeoutError.ts",
+       "source/types/retry.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/errors/HTTPError.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "source/utils/is-network-error.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/utils/merge.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "source/utils/options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "source/errors/NetworkError.ts",
+       "source/errors/KyError.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "test-d/error-names.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.14285714285714285
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/core/Ky.ts",
+       "test-d/hooks.ts",
+       "readme.md",
+       "source/errors/ForceRetryError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts",
+       "source/core/Ky.ts",
+       "source/types/options.ts",
+       "source/errors/HTTPError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/types/options.ts",
+       "readme.md",
+       "source/core/Ky.ts",
+       "test/stream.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/utils/timeout.ts",
+       "source/errors/ForceRetryError.ts",
+       "source/utils/delay.ts",
+       "source/types/options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/utils/normalize.ts",
+       "source/types/options.ts",
+       "readme.md",
+       "source/core/Ky.ts",
+       "test-d/method-options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "test-d/hooks.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "test-d/method-options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/core/Ky.ts",
+       "test-d/hooks.ts",
+       "readme.md",
+       "source/errors/ForceRetryError.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "source/errors/SchemaValidationError.ts",
+       "source/core/Ky.ts",
+       "source/errors/KyError.ts",
+       "source/utils/type-guards.ts",
+       "source/errors/HTTPError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.64,
+    "hit@5": 0.94,
+    "hit@10": 0.98,
+    "mrr@10": 0.78
+   }
+  },
+  "dense-bge": {
+   "cobra": {
+    "hit@1": 0.8,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr@10": 0.88,
+    "query_ms": 31.4,
+    "index_s": 116.6,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "cobra.go",
+       "completions.go",
+       "command_notwin.go",
+       "args.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "args.go",
+       "command.go",
+       "zsh_completions.go",
+       "completions.go",
+       "flag_groups.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "completions.go",
+       "bash_completionsV2.go",
+       "bash_completions.go",
+       "fish_completions.go",
+       "zsh_completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "doc/md_docs.go",
+       "doc/rest_docs.go",
+       "bash_completions.go",
+       "doc/yaml_docs.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "flag_groups.go",
+       "command.go",
+       "bash_completions.go",
+       "completions.go",
+       "shell_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "completions.go",
+       "fish_completions.go",
+       "bash_completionsV2.go",
+       "bash_completions.go",
+       "zsh_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "cobra.go",
+       "bash_completions.go",
+       "command_notwin.go",
+       "doc/util.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "bash_completions.go",
+       "fish_completions.go",
+       "cobra.go",
+       "command_win.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "completions.go",
+       "bash_completions.go",
+       "active_help.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "completions.go",
+       "shell_completions.go",
+       "fish_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "zsh_completions.go",
+       "completions.go",
+       "fish_completions.go",
+       "bash_completions.go",
+       "bash_completionsV2.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "completions.go",
+       "command.go",
+       "bash_completionsV2.go",
+       "zsh_completions.go",
+       "active_help.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/md.md",
+       "doc/md_docs.go",
+       "site/content/user_guide.md",
+       "site/content/docgen/_index.md",
+       "site/content/docgen/rest.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "command_win.go",
+       "zsh_completions.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "fish_completions.go",
+       "completions.go",
+       "zsh_completions.go",
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.55,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr@10": 0.746,
+    "query_ms": 29.9,
+    "index_s": 107.7,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py",
+       "scripts/check_replies.py",
+       "app/email/mailer.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/logging_system/automation_log.py",
+       "app/database/workspace_models.py",
+       "app/automation/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "app/logging_system/automation_log.py",
+       "app/imports/processor.py",
+       "app/clients/clients.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/ai/campaign_templates.py",
+       "app/ai/email_generator.py",
+       "app/logging_system/automation_log.py",
+       "app/workspace/routes.py",
+       "app/timeline/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "app/ai/email_generator.py",
+       "app/logging_system/automation_log.py",
+       "scripts/run_followups.py",
+       "app/automation/scheduler.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "scripts/check_replies.py",
+       "app/leads/routes.py",
+       "app/email/mailer.py",
+       "app/inbox/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "scripts/check_replies.py",
+       "app/deliverability/service.py",
+       "app/database/new_models.py",
+       "app/inbox/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/engine.py",
+       "app/logging_system/automation_log.py",
+       "app/enrichment/__init__.py",
+       "app/leads/templates/leads/routes.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/database/new_models.py",
+       "app/bounce/service.py",
+       "app/dashboard/routes.py",
+       "app/personalization/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/experiments/service.py",
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "scripts/check_replies.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/db.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py",
+       "app/database/models.py",
+       "app/workspace/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/email/mailer.py",
+       "app/database/workspace_models.py",
+       "scripts/check_replies.py",
+       "app/bounce/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/workspace/service.py",
+       "app/database/workspace_models.py",
+       "app/workspace/routes.py",
+       "app/dashboard/routes.py",
+       "app/settings/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/email/mailer.py",
+       "app/ai/email_generator.py",
+       "app/inbox/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/workspace/routes.py",
+       "app/workspace/service.py",
+       "app/dashboard/routes.py",
+       "app/leads/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/routes.py",
+       "app/auth/service.py",
+       "app/database/new_models.py",
+       "app/logging_system/logger.py",
+       "app/deliverability/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/webhooks/routes.py",
+       "app/webhooks/webhooks.py",
+       "app/database/new_models.py",
+       "app/leads/routes.py",
+       "app/api/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "app/personalization/service.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/routes.py",
+       "app/email/mailer.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/timeline/routes.py",
+       "app/database/new_models.py",
+       "app/timeline/service.py",
+       "app/leads/routes.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/dashboard/routes.py",
+       "app/workspace/routes.py",
+       "app/logging_system/automation_log.py",
+       "app/database/workspace_models.py",
+       "app/api/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.6,
+    "hit@5": 0.867,
+    "hit@10": 0.933,
+    "mrr@10": 0.715,
+    "query_ms": 40.5,
+    "index_s": 210.5,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/types/ky.ts",
+       "source/core/constants.ts",
+       "source/types/retry.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.14285714285714285
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "source/core/constants.ts",
+       "source/core/retry-timing.ts",
+       "source/utils/normalize.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/utils/normalize.ts",
+       "source/types/retry.ts",
+       "source/types/hooks.ts",
+       "source/errors/HTTPError.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/errors/TimeoutError.ts",
+       "source/core/constants.ts",
+       "source/utils/timeout.ts",
+       "source/types/options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "source/errors/HTTPError.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "source/utils/is.ts",
+       "source/errors/ResponseSizeError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/utils/merge.ts",
+       "source/types/options.ts",
+       "source/core/constants.ts",
+       "source/utils/options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "source/errors/NetworkError.ts",
+       "source/errors/KyError.ts",
+       "source/core/Ky.ts",
+       "source/utils/type-guards.ts",
+       "source/types/ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/core/Ky.ts",
+       "test-d/hooks.ts",
+       "source/core/constants.ts",
+       "test-d/fetch-extensions.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/types/options.ts",
+       "test-d/response-size.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "test-d/hooks.ts",
+       "source/types/ResponsePromise.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/utils/timeout.ts",
+       "source/core/constants.ts",
+       "source/utils/delay.ts",
+       "test-d/forced-retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/utils/normalize.ts",
+       "test-d/normalized-options.ts",
+       "test-d/error-names.ts",
+       "source/types/options.ts",
+       "source/types/hooks.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/types/options.ts",
+       "test-d/hooks.ts",
+       "source/utils/merge.ts",
+       "test-d/fetch-options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/core/constants.ts",
+       "source/core/Ky.ts",
+       "source/utils/body.ts",
+       "source/errors/ForceRetryError.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "source/errors/SchemaValidationError.ts",
+       "source/core/Ky.ts",
+       "source/errors/KyError.ts",
+       "test-d/json-undefined-schema.ts",
+       "test-d/error-names.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.64,
+    "hit@5": 0.96,
+    "hit@10": 0.98,
+    "mrr@10": 0.777
+   }
+  },
+  "hybrid-bge-no-prior": {
+   "cobra": {
+    "hit@1": 0.467,
+    "hit@5": 0.933,
+    "hit@10": 1.0,
+    "mrr@10": 0.618,
+    "query_ms": 24.4,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "doc/man_docs_test.go",
+       "command_test.go",
+       "args.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "args.go",
+       "args_test.go",
+       "zsh_completions.go",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/bash.md",
+       "completions.go",
+       "site/content/completions/_index.md",
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "site/content/docgen/man.md",
+       "site/content/docgen/rest.md",
+       "site/content/docgen/md.md",
+       "doc/man_docs_test.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "flag_groups.go",
+       "flag_groups_test.go",
+       "site/content/user_guide.md",
+       "command.go",
+       "completions_test.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/bash.md",
+       "bash_completions_test.go",
+       "completions.go",
+       "completions_test.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "README.md",
+       "command_test.go",
+       "CONTRIBUTING.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "site/content/user_guide.md",
+       "command_test.go",
+       "command.go",
+       "cobra.go",
+       "command_win.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "command_test.go",
+       "site/content/user_guide.md",
+       "active_help_test.go",
+       "completions_test.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "site/content/user_guide.md",
+       "command.go",
+       "completions_test.go",
+       "site/content/completions/zsh.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/_index.md",
+       "site/content/completions/zsh.md",
+       "zsh_completions.go",
+       "completions.go",
+       "site/content/active_help.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "site/content/user_guide.md",
+       "active_help_test.go",
+       "bash_completions_test.go",
+       "bash_completionsV2_test.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/md.md",
+       "site/content/user_guide.md",
+       "site/content/docgen/_index.md",
+       "doc/md_docs.go",
+       "site/content/docgen/rest.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command_win.go",
+       "site/content/completions/_index.md",
+       "cobra_test.go",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "site/content/completions/fish.md",
+       "site/content/user_guide.md",
+       "site/content/completions/_index.md",
+       "fish_completions.go",
+       "fish_completions_test.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.55,
+    "hit@5": 0.95,
+    "hit@10": 0.95,
+    "mrr@10": 0.717,
+    "query_ms": 24.5,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py",
+       "scripts/check_replies.py",
+       "app/settings/templates/settings/settings.html"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/database/workspace_models.py",
+       "app/imports/__init__.py",
+       "app/automation/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/templates/leads/import.html",
+       "app/imports/processor.py",
+       "app/logging_system/automation_log.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/ai/email_generator.py",
+       "templates/emails/lawyers_intro.txt",
+       "templates/emails/saas_followup1.txt",
+       "templates/emails/default_followup1.txt"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "scripts/run_followups.py",
+       "README.md",
+       "app/ai/email_generator.py",
+       "templates/emails/lawyers_followup1.txt"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "scripts/check_replies.py",
+       "app/automation/scheduler.py",
+       "app/ai/email_generator.py",
+       "README.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/inbox/service.py",
+       "README.md",
+       "app/database/new_models.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/engine.py",
+       "app/personalization/service.py",
+       "app/logging_system/automation_log.py",
+       "app/enrichment/__init__.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/database/new_models.py",
+       "README.md",
+       "app/bounce/service.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/experiments/service.py",
+       "app/database/new_models.py",
+       "app/database/models.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/db.py",
+       "app/database/workspace_models.py",
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/workspace/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/email/mailer.py",
+       "app/ai/email_generator.py",
+       "app/inbox/service.py",
+       "README.md",
+       "app/database/workspace_models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/dashboard/templates/workspaces.html",
+       "app/database/workspace_models.py",
+       "app/workspace/service.py",
+       "app/workspace/routes.py",
+       "app/dashboard/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/dashboard/templates/index.html",
+       "app/email/mailer.py",
+       "README.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/dashboard/routes.py",
+       "app/workspace/routes.py",
+       "app/experiments/routes.py",
+       "app/api/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/service.py",
+       "app/auth/routes.py",
+       "app/database/new_models.py",
+       "app/settings/templates/settings/settings.html",
+       "requirements.txt"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/webhooks/routes.py",
+       "app/webhooks/webhooks.py",
+       "app/database/new_models.py",
+       "app/email/mailer.py",
+       "app/settings/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "README.md",
+       "app/ai/email_generator.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "app/leads/templates/leads/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/timeline/routes.py",
+       "app/timeline/service.py",
+       "app/database/new_models.py",
+       "app/leads/templates/leads/list.html",
+       "app/clients/clients.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/api/routes.py",
+       "app/automation/__init__.py",
+       "app/automation/scheduler.py",
+       "app/logging_system/automation_log.py",
+       "app/automation/followup_engine.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.133,
+    "hit@5": 0.733,
+    "hit@10": 0.867,
+    "mrr@10": 0.381,
+    "query_ms": 27.1,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/types/ky.ts",
+       "test/retry.ts",
+       "source/core/constants.ts",
+       "readme.md",
+       "source/core/retry-timing.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "readme.md",
+       "test/retry-decisions.ts",
+       "test/retry.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/utils/normalize.ts",
+       "test/retry.ts",
+       "test/retry-decisions.ts",
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "test/retry.ts",
+       "test/resilience.ts",
+       "test/main.ts",
+       "source/core/Ky.ts",
+       "source/errors/TimeoutError.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/errors/HTTPError.ts",
+       "test/http-error.ts",
+       "test/retry.ts",
+       "test/error-data.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/types/options.ts",
+       "source/types/ky.ts",
+       "test/main.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.16666666666666666
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "source/errors/NetworkError.ts",
+       "readme.md",
+       "test/network-error.ts",
+       "test/errors.ts",
+       "source/types/retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "test/hooks.ts",
+       "readme.md",
+       "test/retry.ts",
+       "source/types/hooks.ts",
+       "test/main.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/utils/body.ts",
+       "test/response-size.ts",
+       "test/response-handling.ts",
+       "source/errors/ResponseSizeError.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "readme.md",
+       "source/utils/body.ts",
+       "test/stream.ts",
+       "source/types/options.ts",
+       "test/response-consumption.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "test/resilience.ts",
+       "source/core/Ky.ts",
+       "test/retry.ts",
+       "test/hooks.ts",
+       "test/browser.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "test/methods.ts",
+       "source/utils/normalize.ts",
+       "test/main.ts",
+       "test/http-redirects.ts",
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/types/options.ts",
+       "test-d/hooks.ts",
+       "test/validation.ts",
+       "test/hooks.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "test/hooks.ts",
+       "readme.md",
+       "source/core/constants.ts",
+       "test/retry.ts",
+       "test/retry-decisions.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.14285714285714285
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "source/errors/SchemaValidationError.ts",
+       "test/main.ts",
+       "readme.md",
+       "source/core/Ky.ts",
+       "test-d/json-undefined-schema.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.4,
+    "hit@5": 0.88,
+    "hit@10": 0.94,
+    "mrr@10": 0.586
+   }
+  },
+  "hybrid-minilm": {
+   "cobra": {
+    "hit@1": 0.867,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr@10": 0.917,
+    "query_ms": 15.0,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "args.go",
+       "cobra.go",
+       "doc/util.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "args.go",
+       "site/content/user_guide.md",
+       "zsh_completions.go",
+       "command.go",
+       "args_test.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "bash_completionsV2.go",
+       "bash_completions.go",
+       "completions.go",
+       "shell_completions.go",
+       "site/content/completions/_index.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "site/content/docgen/man.md",
+       "doc/md_docs.go",
+       "doc/rest_docs.go",
+       "doc/yaml_docs.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "flag_groups.go",
+       "command.go",
+       "shell_completions.go",
+       "flag_groups_test.go",
+       "site/content/user_guide.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "completions.go",
+       "command.go",
+       "bash_completions.go",
+       "shell_completions.go",
+       "bash_completionsV2.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "cobra.go",
+       "site/content/user_guide.md",
+       "CONTRIBUTING.md",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "cobra.go",
+       "command_test.go",
+       "command_win.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "site/content/user_guide.md",
+       "completions.go",
+       "site/content/active_help.md",
+       "active_help.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "site/content/user_guide.md",
+       "completions.go",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "zsh_completions.go",
+       "site/content/completions/zsh.md",
+       "site/content/completions/_index.md",
+       "completions.go",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "site/content/active_help.md",
+       "active_help.go",
+       "bash_completionsV2.go",
+       "completions.go",
+       "site/content/user_guide.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/_index.md",
+       "site/content/user_guide.md",
+       "site/content/docgen/md.md",
+       "doc/md_docs.go",
+       "site/content/docgen/rest.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command_win.go",
+       "command_notwin.go",
+       "powershell_completions.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "fish_completions.go",
+       "site/content/completions/fish.md",
+       "site/content/completions/_index.md",
+       "site/content/user_guide.md",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.7,
+    "hit@5": 0.95,
+    "hit@10": 0.95,
+    "mrr@10": 0.81,
+    "query_ms": 14.8,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/automation/reply_classifier.py",
+       "scripts/check_replies.py",
+       "app/automation/keyword_classifier.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/imports/__init__.py",
+       "app/imports/processor.py",
+       "app/api/routes.py",
+       "app/automation/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/templates/leads/import.html",
+       "app/logging_system/automation_log.py",
+       "app/imports/processor.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.2
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "scripts/run_followups.py",
+       "README.md",
+       "app/personalization/service.py",
+       "templates/emails/saas_intro.txt"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "scripts/run_followups.py",
+       "app/automation/followup_engine.py",
+       "app/automation/scheduler.py",
+       "app/ai/email_generator.py",
+       "README.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "scripts/check_replies.py",
+       "app/automation/scheduler.py",
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/database/new_models.py",
+       "app/inbox/service.py",
+       "app/database/workspace_models.py",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/engine.py",
+       "app/personalization/service.py",
+       "app/enrichment/__init__.py",
+       "app/logging_system/automation_log.py",
+       "app/ai/email_generator.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/bounce/service.py",
+       "app/database/new_models.py",
+       "scripts/send_intros.py",
+       "app/enrichment/engine.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/experiments/service.py",
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/experiments/routes.py",
+       "app/leads/templates/leads/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/new_models.py",
+       "app/database/db.py",
+       "app/database/workspace_models.py",
+       "app/database/models.py",
+       "app/database/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/email/mailer.py",
+       "scripts/run_followups.py",
+       "app/bounce/service.py",
+       "scripts/send_intros.py",
+       "app/ai/email_generator.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/workspace/service.py",
+       "app/database/workspace_models.py",
+       "app/dashboard/templates/workspaces.html",
+       "app/dashboard/routes.py",
+       "app/workspace/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "app/ai/email_generator.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/experiments/routes.py",
+       "app/dashboard/routes.py",
+       "app/workspace/routes.py",
+       "app/experiments/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/service.py",
+       "app/auth/routes.py",
+       "app/database/new_models.py",
+       "app/settings/templates/settings/settings.html",
+       "scripts/check_replies.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/webhooks/routes.py",
+       "app/webhooks/webhooks.py",
+       "app/email/mailer.py",
+       "app/database/new_models.py",
+       "app/settings/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "scripts/send_intros.py",
+       "README.md",
+       "app/database/models.py",
+       "app/email/mailer.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/timeline/routes.py",
+       "app/timeline/service.py",
+       "app/database/new_models.py",
+       "app/tracking/routes.py",
+       "app/clients/clients.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/logging_system/automation_log.py",
+       "app/automation/__init__.py",
+       "app/api/routes.py",
+       "app/automation/scheduler.py",
+       "app/automation/followup_engine.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.4,
+    "hit@5": 0.933,
+    "hit@10": 1.0,
+    "mrr@10": 0.656,
+    "query_ms": 16.3,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/core/retry-timing.ts",
+       "source/types/ky.ts",
+       "source/types/retry.ts",
+       "source/core/constants.ts",
+       "source/types/options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "source/core/constants.ts",
+       "test-d/retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/utils/normalize.ts",
+       "test-d/retry.ts",
+       "readme.md",
+       "test-d/normalized-options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "source/errors/TimeoutError.ts",
+       "source/utils/timeout.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "source/errors/HTTPError.ts",
+       "readme.md",
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "source/errors/NonError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "source/utils/merge.ts",
+       "source/types/ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "source/errors/NetworkError.ts",
+       "source/utils/type-guards.ts",
+       "source/errors/KyError.ts",
+       "test-d/error-names.ts",
+       "test-d/network-error-cause.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.16666666666666666
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "test-d/hooks.ts",
+       "source/core/constants.ts",
+       "source/utils/merge.ts",
+       "source/core/Ky.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts",
+       "readme.md",
+       "source/core/Ky.ts",
+       "source/core/constants.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/types/options.ts",
+       "readme.md",
+       "source/core/Ky.ts",
+       "test/stream.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/utils/delay.ts",
+       "source/utils/timeout.ts",
+       "source/errors/ForceRetryError.ts",
+       "source/types/retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/options.ts",
+       "source/utils/normalize.ts",
+       "test-d/method-options.ts",
+       "source/types/ky.ts",
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "test-d/hooks.ts",
+       "source/types/options.ts",
+       "source/types/hooks.ts",
+       "test-d/normalized-options.ts",
+       "test-d/method-options.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "source/errors/ForceRetryError.ts",
+       "source/core/constants.ts",
+       "source/core/Ky.ts",
+       "readme.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "source/errors/SchemaValidationError.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "source/errors/HTTPError.ts",
+       "source/errors/KyError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.66,
+    "hit@5": 0.96,
+    "hit@10": 0.98,
+    "mrr@10": 0.796
+   }
+  },
+  "hybrid-bge": {
+   "cobra": {
+    "hit@1": 0.8,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr@10": 0.872,
+    "query_ms": 25.2,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does cobra find which subcommand to run from the command-line arguments?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "args.go",
+       "completions.go",
+       "cobra.go",
+       "bash_completionsV2.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+      "gold": [
+       "args.go"
+      ],
+      "top5": [
+       "args.go",
+       "zsh_completions.go",
+       "site/content/user_guide.md",
+       "command.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the bash completion script generated?",
+      "gold": [
+       "bash_completionsV2.go",
+       "bash_completions.go"
+      ],
+      "top5": [
+       "completions.go",
+       "bash_completionsV2.go",
+       "bash_completions.go",
+       "shell_completions.go",
+       "fish_completions.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are man pages generated for a command tree?",
+      "gold": [
+       "doc/man_docs.go"
+      ],
+      "top5": [
+       "doc/man_docs.go",
+       "doc/md_docs.go",
+       "doc/rest_docs.go",
+       "doc/yaml_docs.go",
+       "site/content/docgen/man.md"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are mutually exclusive or required-together flags validated?",
+      "gold": [
+       "flag_groups.go"
+      ],
+      "top5": [
+       "flag_groups.go",
+       "command.go",
+       "bash_completions.go",
+       "shell_completions.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the hidden __complete command compute dynamic shell completions?",
+      "gold": [
+       "completions.go"
+      ],
+      "top5": [
+       "completions.go",
+       "bash_completions.go",
+       "fish_completions.go",
+       "command.go",
+       "zsh_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does cobra suggest a similar command when the user mistypes one?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "cobra.go",
+       "flag_groups.go",
+       "bash_completions.go",
+       "completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "cobra.go",
+       "site/content/user_guide.md",
+       "command_win.go",
+       "fish_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are the default help command and help flag added?",
+      "gold": [
+       "command.go"
+      ],
+      "top5": [
+       "command.go",
+       "completions.go",
+       "zsh_completions.go",
+       "cobra.go",
+       "doc/rest_docs.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What does OnInitialize do?",
+      "gold": [
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command.go",
+       "site/content/user_guide.md",
+       "completions.go",
+       "shell_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is zsh completion supported?",
+      "gold": [
+       "zsh_completions.go"
+      ],
+      "top5": [
+       "zsh_completions.go",
+       "completions.go",
+       "fish_completions.go",
+       "bash_completions.go",
+       "powershell_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do commands provide active help messages during completion?",
+      "gold": [
+       "active_help.go"
+      ],
+      "top5": [
+       "completions.go",
+       "bash_completionsV2.go",
+       "active_help.go",
+       "zsh_completions.go",
+       "command.go"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How is Markdown documentation generated for each command?",
+      "gold": [
+       "doc/md_docs.go"
+      ],
+      "top5": [
+       "site/content/docgen/md.md",
+       "site/content/user_guide.md",
+       "site/content/docgen/_index.md",
+       "doc/md_docs.go",
+       "site/content/docgen/rest.md"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+      "gold": [
+       "command_win.go",
+       "cobra.go"
+      ],
+      "top5": [
+       "cobra.go",
+       "command_win.go",
+       "completions.go",
+       "command_notwin.go",
+       "powershell_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is fish shell completion generated?",
+      "gold": [
+       "fish_completions.go"
+      ],
+      "top5": [
+       "fish_completions.go",
+       "completions.go",
+       "powershell_completions.go",
+       "zsh_completions.go",
+       "bash_completions.go"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "founderos": {
+    "hit@1": 0.6,
+    "hit@5": 0.95,
+    "hit@10": 1.0,
+    "mrr@10": 0.76,
+    "query_ms": 23.0,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How are inbound email replies classified?",
+      "gold": [
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "app/automation/reply_classifier.py",
+       "app/automation/keyword_classifier.py",
+       "scripts/check_replies.py",
+       "app/database/workspace_models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+      "gold": [
+       "app/automation/scheduler.py"
+      ],
+      "top5": [
+       "app/automation/scheduler.py",
+       "app/api/routes.py",
+       "app/database/workspace_models.py",
+       "app/imports/__init__.py",
+       "app/automation/__init__.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads imported from an uploaded CSV file?",
+      "gold": [
+       "app/imports/processor.py",
+       "app/imports/jobs.py"
+      ],
+      "top5": [
+       "app/leads/routes.py",
+       "app/leads/templates/leads/routes.py",
+       "app/imports/processor.py",
+       "app/logging_system/automation_log.py",
+       "app/enrichment/engine.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Where is the LLM used to write the outreach email copy?",
+      "gold": [
+       "app/ai/email_generator.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "app/automation/followup_engine.py",
+       "app/personalization/service.py",
+       "app/leads/templates/leads/routes.py",
+       "scripts/run_followups.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the follow-up engine decide when the next follow-up email is due?",
+      "gold": [
+       "app/automation/followup_engine.py"
+      ],
+      "top5": [
+       "app/automation/followup_engine.py",
+       "scripts/run_followups.py",
+       "app/ai/email_generator.py",
+       "app/automation/scheduler.py",
+       "app/logging_system/automation_log.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the app poll the mailbox over IMAP to find replies?",
+      "gold": [
+       "scripts/check_replies.py"
+      ],
+      "top5": [
+       "app/inbox/service.py",
+       "scripts/check_replies.py",
+       "app/automation/scheduler.py",
+       "app/ai/email_generator.py",
+       "app/leads/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are bounced emails detected and handled?",
+      "gold": [
+       "app/bounce/service.py"
+      ],
+      "top5": [
+       "app/bounce/service.py",
+       "app/inbox/service.py",
+       "app/database/new_models.py",
+       "scripts/check_replies.py",
+       "app/deliverability/service.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does lead enrichment derive information about a lead's company?",
+      "gold": [
+       "app/enrichment/engine.py"
+      ],
+      "top5": [
+       "app/enrichment/engine.py",
+       "app/personalization/service.py",
+       "app/logging_system/automation_log.py",
+       "app/enrichment/__init__.py",
+       "app/database/models.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is the sending domain's deliverability score computed?",
+      "gold": [
+       "app/deliverability/service.py"
+      ],
+      "top5": [
+       "app/deliverability/service.py",
+       "app/database/new_models.py",
+       "app/bounce/service.py",
+       "scripts/check_replies.py",
+       "app/enrichment/engine.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are leads assigned to A/B test variants?",
+      "gold": [
+       "app/experiments/service.py"
+      ],
+      "top5": [
+       "app/experiments/service.py",
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the main database tables defined?",
+      "gold": [
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/database/workspace_models.py"
+      ],
+      "top5": [
+       "app/database/db.py",
+       "app/database/workspace_models.py",
+       "app/database/models.py",
+       "app/database/new_models.py",
+       "app/workspace/service.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How are emails actually sent over SMTP?",
+      "gold": [
+       "app/email/mailer.py"
+      ],
+      "top5": [
+       "app/email/mailer.py",
+       "app/ai/email_generator.py",
+       "app/inbox/service.py",
+       "app/database/workspace_models.py",
+       "scripts/run_followups.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are workspaces created and how does a user switch between them?",
+      "gold": [
+       "app/workspace/service.py",
+       "app/workspace/routes.py"
+      ],
+      "top5": [
+       "app/database/workspace_models.py",
+       "app/workspace/service.py",
+       "app/workspace/routes.py",
+       "app/dashboard/routes.py",
+       "app/database/new_models.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How is email open tracking implemented?",
+      "gold": [
+       "app/tracking/routes.py"
+      ],
+      "top5": [
+       "app/tracking/routes.py",
+       "app/tracking/__init__.py",
+       "app/email/mailer.py",
+       "app/ai/email_generator.py",
+       "scripts/send_intros.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Which API endpoint lists campaigns and what statistics does it return?",
+      "gold": [
+       "app/api/campaign_routes.py"
+      ],
+      "top5": [
+       "app/api/campaign_routes.py",
+       "app/dashboard/routes.py",
+       "app/experiments/routes.py",
+       "app/api/routes.py",
+       "app/workspace/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How do users log in and how are passwords checked?",
+      "gold": [
+       "app/auth/service.py",
+       "app/auth/routes.py"
+      ],
+      "top5": [
+       "app/auth/service.py",
+       "app/auth/routes.py",
+       "app/database/new_models.py",
+       "scripts/check_replies.py",
+       "app/settings/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are outgoing webhooks delivered to external URLs?",
+      "gold": [
+       "app/webhooks/webhooks.py",
+       "app/webhooks/routes.py"
+      ],
+      "top5": [
+       "app/webhooks/routes.py",
+       "app/webhooks/webhooks.py",
+       "app/database/new_models.py",
+       "app/email/mailer.py",
+       "app/settings/routes.py"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is an email personalised for each lead?",
+      "gold": [
+       "app/personalization/service.py"
+      ],
+      "top5": [
+       "app/ai/email_generator.py",
+       "app/email/mailer.py",
+       "scripts/send_intros.py",
+       "app/leads/templates/leads/routes.py",
+       "app/leads/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1111111111111111
+     },
+     {
+      "q": "How is the activity timeline for a lead assembled?",
+      "gold": [
+       "app/timeline/service.py"
+      ],
+      "top5": [
+       "app/timeline/routes.py",
+       "app/timeline/service.py",
+       "app/database/new_models.py",
+       "app/clients/clients.py",
+       "app/clients/routes.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where are automation runs logged?",
+      "gold": [
+       "app/logging_system/automation_log.py",
+       "app/logging_system/logger.py"
+      ],
+      "top5": [
+       "app/api/routes.py",
+       "app/automation/__init__.py",
+       "app/automation/scheduler.py",
+       "app/logging_system/automation_log.py",
+       "app/automation/followup_engine.py"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     }
+    ]
+   },
+   "ky": {
+    "hit@1": 0.467,
+    "hit@5": 0.933,
+    "hit@10": 1.0,
+    "mrr@10": 0.652,
+    "query_ms": 28.7,
+    "index_s": 0.0,
+    "rows": [
+     {
+      "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+      "gold": [
+       "source/core/retry-timing.ts"
+      ],
+      "top5": [
+       "source/types/ky.ts",
+       "source/core/constants.ts",
+       "source/types/retry.ts",
+       "source/core/retry-timing.ts",
+       "source/types/hooks.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+      "gold": [
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/core/Ky.ts",
+       "source/core/constants.ts",
+       "source/utils/normalize.ts",
+       "test-d/retry.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Which status codes and HTTP methods are retried by default?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/types/retry.ts",
+       "source/utils/normalize.ts",
+       "test-d/retry.ts",
+       "source/types/options.ts",
+       "source/errors/HTTPError.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "Where is the per-request timeout implemented?",
+      "gold": [
+       "source/utils/timeout.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/types/options.ts",
+       "source/errors/TimeoutError.ts",
+       "source/utils/timeout.ts",
+       "source/types/retry.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "What error is thrown when the server responds with a non-2xx status?",
+      "gold": [
+       "source/errors/HTTPError.ts"
+      ],
+      "top5": [
+       "source/errors/HTTPError.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "source/types/retry.ts",
+       "source/errors/ForceRetryError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How are default options and per-request options merged, including headers?",
+      "gold": [
+       "source/utils/merge.ts"
+      ],
+      "top5": [
+       "source/types/options.ts",
+       "source/types/ky.ts",
+       "source/core/Ky.ts",
+       "source/utils/merge.ts",
+       "source/core/constants.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.25
+     },
+     {
+      "q": "How does ky tell whether a failure was a network error?",
+      "gold": [
+       "source/utils/is-network-error.ts"
+      ],
+      "top5": [
+       "source/errors/NetworkError.ts",
+       "source/types/retry.ts",
+       "test-d/network-error-cause.ts",
+       "source/types/options.ts",
+       "source/utils/type-guards.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.1111111111111111
+     },
+     {
+      "q": "When are the beforeRequest hooks called and what can they return?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/hooks.ts",
+       "test-d/hooks.ts",
+       "source/core/constants.ts",
+       "source/core/Ky.ts",
+       "source/types/ResponsePromise.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is a maximum response body size enforced?",
+      "gold": [
+       "source/core/Ky.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/errors/ResponseSizeError.ts",
+       "source/core/Ky.ts",
+       "source/core/constants.ts",
+       "test-d/response-size.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How is download progress reported while the body streams?",
+      "gold": [
+       "source/utils/body.ts"
+      ],
+      "top5": [
+       "source/utils/body.ts",
+       "source/types/options.ts",
+       "source/core/Ky.ts",
+       "readme.md",
+       "test-d/normalized-options.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "How does the delay helper stop waiting when the request is aborted?",
+      "gold": [
+       "source/utils/delay.ts"
+      ],
+      "top5": [
+       "source/core/Ky.ts",
+       "source/utils/timeout.ts",
+       "source/utils/delay.ts",
+       "source/types/options.ts",
+       "source/core/constants.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "How are HTTP method names normalised?",
+      "gold": [
+       "source/utils/normalize.ts"
+      ],
+      "top5": [
+       "source/utils/normalize.ts",
+       "test-d/error-names.ts",
+       "test-d/method-options.ts",
+       "source/types/options.ts",
+       "source/types/ky.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     },
+     {
+      "q": "Where are the type definitions for the hooks option?",
+      "gold": [
+       "source/types/hooks.ts"
+      ],
+      "top5": [
+       "source/types/options.ts",
+       "source/types/hooks.ts",
+       "test-d/hooks.ts",
+       "test-d/fetch-extensions.ts",
+       "source/utils/merge.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.5
+     },
+     {
+      "q": "How can a hook force a request to be retried?",
+      "gold": [
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts"
+      ],
+      "top5": [
+       "source/core/constants.ts",
+       "source/types/hooks.ts",
+       "source/errors/ForceRetryError.ts",
+       "source/core/Ky.ts",
+       "source/types/ky.ts"
+      ],
+      "hit@1": 0.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 0.3333333333333333
+     },
+     {
+      "q": "Which error class is used when validating a JSON response against a schema fails?",
+      "gold": [
+       "source/errors/SchemaValidationError.ts"
+      ],
+      "top5": [
+       "source/errors/SchemaValidationError.ts",
+       "source/core/Ky.ts",
+       "source/types/ResponsePromise.ts",
+       "test-d/json-undefined-schema.ts",
+       "source/errors/KyError.ts"
+      ],
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "mrr@10": 1.0
+     }
+    ]
+   },
+   "_overall": {
+    "hit@1": 0.62,
+    "hit@5": 0.96,
+    "hit@10": 1.0,
+    "mrr@10": 0.761
+   }
+  }
+ },
+ "datasets": {
+  "cobra": {
+   "repo": "https://github.com/spf13/cobra",
+   "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+   "language": "Go",
+   "questions": 15
+  },
+  "founderos": {
+   "repo": "https://github.com/samvermaaa/FounderOS",
+   "commit": "96adc7bbcb49cccacf9b8bc41ac090273d5713f4",
+   "language": "Python (Flask)",
+   "questions": 20
+  },
+  "ky": {
+   "repo": "https://github.com/sindresorhus/ky",
+   "commit": "3541888878c4d303a8bc2ad61815f4e048f55a5d",
+   "language": "TypeScript",
+   "questions": 15
+  }
+ },
+ "machine": "Windows-11-10.0.26300-SP0",
+ "date": "2026-12-08"
+}

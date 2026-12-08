@@ -1,0 +1,22 @@
+{
+  "repo": "https://github.com/sindresorhus/ky",
+  "commit": "3541888878c4d303a8bc2ad61815f4e048f55a5d",
+  "language": "TypeScript",
+  "questions": [
+    {"q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?", "gold": ["source/core/retry-timing.ts"]},
+    {"q": "How is the delay before a retry computed, including jitter and the backoff limit?", "gold": ["source/core/Ky.ts"]},
+    {"q": "Which status codes and HTTP methods are retried by default?", "gold": ["source/utils/normalize.ts"]},
+    {"q": "Where is the per-request timeout implemented?", "gold": ["source/utils/timeout.ts", "source/core/Ky.ts"]},
+    {"q": "What error is thrown when the server responds with a non-2xx status?", "gold": ["source/errors/HTTPError.ts"]},
+    {"q": "How are default options and per-request options merged, including headers?", "gold": ["source/utils/merge.ts"]},
+    {"q": "How does ky tell whether a failure was a network error?", "gold": ["source/utils/is-network-error.ts"]},
+    {"q": "When are the beforeRequest hooks called and what can they return?", "gold": ["source/core/Ky.ts", "source/types/hooks.ts"]},
+    {"q": "How is a maximum response body size enforced?", "gold": ["source/core/Ky.ts", "source/errors/ResponseSizeError.ts", "source/utils/body.ts"]},
+    {"q": "How is download progress reported while the body streams?", "gold": ["source/utils/body.ts"]},
+    {"q": "How does the delay helper stop waiting when the request is aborted?", "gold": ["source/utils/delay.ts"]},
+    {"q": "How are HTTP method names normalised?", "gold": ["source/utils/normalize.ts"]},
+    {"q": "Where are the type definitions for the hooks option?", "gold": ["source/types/hooks.ts"]},
+    {"q": "How can a hook force a request to be retried?", "gold": ["source/errors/ForceRetryError.ts", "source/core/Ky.ts"]},
+    {"q": "Which error class is used when validating a JSON response against a schema fails?", "gold": ["source/errors/SchemaValidationError.ts"]}
+  ]
+}

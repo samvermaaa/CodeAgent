@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover
     pass
 
 DEFAULT_MODELS = {
-    "gemini": "gemini-2.5-flash-lite",
+    "gemini": "gemini-3.5-flash-lite",
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-5-5",
 }

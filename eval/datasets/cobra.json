@@ -1,0 +1,22 @@
+{
+  "repo": "https://github.com/spf13/cobra",
+  "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+  "language": "Go",
+  "questions": [
+    {"q": "How does cobra find which subcommand to run from the command-line arguments?", "gold": ["command.go"]},
+    {"q": "Where are positional argument validators like ExactArgs and RangeArgs defined?", "gold": ["args.go"]},
+    {"q": "How is the bash completion script generated?", "gold": ["bash_completionsV2.go", "bash_completions.go"]},
+    {"q": "How are man pages generated for a command tree?", "gold": ["doc/man_docs.go"]},
+    {"q": "How are mutually exclusive or required-together flags validated?", "gold": ["flag_groups.go"]},
+    {"q": "How does the hidden __complete command compute dynamic shell completions?", "gold": ["completions.go"]},
+    {"q": "How does cobra suggest a similar command when the user mistypes one?", "gold": ["command.go"]},
+    {"q": "In what order are the PersistentPreRun and PreRun hooks executed?", "gold": ["command.go"]},
+    {"q": "How are the default help command and help flag added?", "gold": ["command.go"]},
+    {"q": "What does OnInitialize do?", "gold": ["cobra.go"]},
+    {"q": "How is zsh completion supported?", "gold": ["zsh_completions.go"]},
+    {"q": "How do commands provide active help messages during completion?", "gold": ["active_help.go"]},
+    {"q": "How is Markdown documentation generated for each command?", "gold": ["doc/md_docs.go"]},
+    {"q": "What happens on Windows when the program is started from Explorer instead of a terminal?", "gold": ["command_win.go", "cobra.go"]},
+    {"q": "How is fish shell completion generated?", "gold": ["fish_completions.go"]}
+  ]
+}
