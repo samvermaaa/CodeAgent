@@ -323,6 +323,15 @@
           <h2 id="bench-h">The retrieval benchmark, 50 labelled questions</h2>
           <p class="t-lead">Questions written by hand for three pinned repos in Python, TypeScript and Go. A hit means the file that holds the answer comes back. Version 1 could not index TypeScript or Go at all.</p>
           <p class="t-small muted">Reproduce with <code>python -m eval.retrieval</code>. Repos: founderos, sindresorhus/ky, spf13/cobra.</p>
+          <div class="agent-bench">
+            <p class="bench__title">The agent end to end, same 50 questions, gemini-3.5-flash-lite</p>
+            <ul class="facts">
+              <li><b>0.94</b> of answers cite a file that holds the answer</li>
+              <li><b>0.997</b> of citations exist in the repo, <b>0.992</b> cover lines the agent read</li>
+              <li><b>3.8</b> tool rounds and <b>42 s</b> median per answer</li>
+            </ul>
+            <p class="t-small muted">46 answered; 4 hit a Gemini overload error. Reproduce with <code>python -m eval.agent</code>.</p>
+          </div>
         </div>
         <div class="span-6 start-7 bench" role="img" aria-label="Mean reciprocal rank at 10: version 1 0.24, keyword search 0.61, embeddings 0.78, hybrid 0.80">
           <p class="bench__title">Mean reciprocal rank at 10, higher is better</p>

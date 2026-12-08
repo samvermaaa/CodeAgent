@@ -1,0 +1,1111 @@
+{
+ "summary": {
+  "model": "gemini:gemini-3.5-flash-lite",
+  "embedder": "none (BM25)",
+  "questions": 50,
+  "errors": 4,
+  "answer_file_recall": 0.935,
+  "answers_with_citations": 1.0,
+  "citation_validity": 0.997,
+  "citation_grounding": 0.992,
+  "avg_tool_rounds": 3.8,
+  "avg_llm_calls": 4.8,
+  "avg_input_tokens": 22036,
+  "avg_output_tokens": 574,
+  "latency_p50_s": 41.71,
+  "latency_p95_s": 165.72,
+  "date": "2026-12-08"
+ },
+ "rows": [
+  {
+   "dataset": "cobra",
+   "q": "How does cobra find which subcommand to run from the command-line arguments?",
+   "gold": [
+    "command.go"
+   ],
+   "gold_cited": true,
+   "citations": 8,
+   "valid": 8,
+   "grounded": 7,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 21570,
+   "output_tokens": 543,
+   "latency_ms": 20324.0,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Cobra finds which subcommand to run through the `Command.Find` method (`command.go:755-779`) and `Command.Traverse` method, which are invoked during command execution (`command.go:1021`). \n\nHere is how the process works step by step:\n\n### 1. Stripping Flags (`stripFlags`)\nBefore inspecting command-line arguments, Cobra removes flags and their values from the argument list so that arguments like `--foo` or `-f value` are not mistaken for\n subcommand names (`command.go:761`).\n\n### 2. Recursive Search (`Find`)\nStarting from the root command, Cobra runs a recursive/iterative helper (`innerfind`) over the non-flag arguments (`command.go:755-779`):\n1. **Checks if arguments remain**: If `argsWOflags` is empty, it returns the current command (`command.go:762-764`).\n2. **Inspects the next argument**: It takes the first argument (`nextSubCmd := argsWOflags[0]`) (`command.go:765`).\n3. **Finds the next command**: It calls `c.findNext(nextSubCmd)` to check if the current command has a subcommand matching that name or alias (`command.go:767`).\n4. **Recurse or stop**:\n   - If a matching subcommand is found (`cmd != nil`), it recurses into that subcommand with the remaining arguments (`command.go:768-770`).\n   - If no matching subcommand is found, it stops descending and returns the current command along with the remaining arguments (`command.go:771`).\n\n### 3. Alternative: Child Traversal (`Traverse`)\nIf `TraverseChildren` is enabled on the root command, Cobra uses `Traverse` instead of `Find` (`command.go:1021`). `Traverse` parses flags on each parent command as it descends the command tree, rather than waiting until the final leaf command is reached."
+  },
+  {
+   "dataset": "cobra",
+   "q": "Where are positional argument validators like ExactArgs and RangeArgs defined?",
+   "gold": [
+    "args.go"
+   ],
+   "gold_cited": true,
+   "citations": 2,
+   "valid": 2,
+   "grounded": 2,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 7092,
+   "output_tokens": 199,
+   "latency_ms": 34452.7,
+   "tools": [
+    "find_symbol",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Positional argument validators like `ExactArgs` and `RangeArgs` are defined in **`args.go`** at the root of the repository (`cobra` package).\n\nSpecifically:\n- `ExactArgs` is defined at `args.go:106-114`\n- `RangeArgs` is defined at `args.go:116-124`\n\nOther validators such as `NoArgs`, `OnlyValidArgs`, `NoDuplicateArgs`, `ArbitraryArgs`, `MinimumNArgs`, `MaximumNArgs`, and `MatchAll` are also defined in the same file \n3."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How is the bash completion script generated?",
+   "gold": [
+    "bash_completionsV2.go",
+    "bash_completions.go"
+   ],
+   "gold_cited": true,
+   "citations": 10,
+   "valid": 10,
+   "grounded": 10,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 20842,
+   "output_tokens": 661,
+   "latency_ms": 41710.4,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "search_code"
+   ],
+   "answer": "Cobra provides two methods/versions for generating Bash completion scripts: **Bash completion V1** and **Bash completion V2** `site/content/completions/_index.md:461-481`.\n\n### 1. Programmatic Generation (API)\nYou can generate and output or write a Bash completion script to an `io.Writer` or a file by calling methods on a `*cobra.Command`:\n\n* **Version 1 (legacy):**\n  * `cmd.GenBashCompletion(w io.Writer)` `bash_completions.go:683-684`\n  * `cmd.GenBashCompletionFile(filename string)` `bash_completions.go:700-701`\n* **Version 2 (recommended, supports descriptions & smaller scripts):**\n  * `cmd.GenBashCompletionV2(w io.Writer, includeDesc bool)` `bash_completionsV2.go:480-484`\n  * `cmd.GenBashCompletionFileV2(filename string, includeDesc bool)` `bash_completionsV2.go:469-478`\n\n---\n\n### 2. How the Script Generation Works Internally\nCobra constructs the Bash completion script as a shell script template embedded within Go code, parameterized by the command name, directives, and environment variable markers:\n\n* **Preamble and Helper Functions:** \n  It writes out helper functions (such as `__<command>_debug`, `__<command>_init_completion`, and functions to handle custom completion execution) `bash_completions.go:36-74`, `bash_completionsV2.go:31-77`.\n* **Dynamic Go Custom Completion Bridge:**\n  When a user presses `<TAB>`, the generated Bash script invokes the CLI binary itself under the hood (using hidden requests like `__complete` / `__completeNoDesc`) to query the Go program for valid completion options and directives (`shellCompDirectiveNoSpace`, `shellCompDirectiveFilterFileExt`, etc.) `bash_completions.go:75-117`, `bash_completionsV2.go:31-105`.\n* **Postscript / Completion Binding:**\n  It registers the main completion handler function with Bash's `complete` builtin (e.g., `complete -o default -F __start_<command> <command>`) `bash_completionsV2.go:447-456`."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How are man pages generated for a command tree?",
+   "gold": [
+    "doc/man_docs.go"
+   ],
+   "gold_cited": true,
+   "citations": 9,
+   "valid": 9,
+   "grounded": 9,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 12392,
+   "output_tokens": 696,
+   "latency_ms": 25725.7,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "In Cobra\n, man pages are generated using functions in the `doc` package (`doc/man_docs.go`), which assemble command metadata into a Markdown document and render it into a Unix man page format using `md2man` (`doc/man_docs.go:103-116`).\n\n### Key Functions\n\n1. **`GenMan`**: Generates a man page for a single `cobra.Command` and writes it to an `io.Writer` (`doc/man_docs.go:103-116`).\n2. **`GenManTree` / `GenManTreeFromOpts`**: Recursively traverses a command and all of its available descendants, generating a separate man page file for each command in a specified directory (`doc/man_docs.go:33-80`).\n\n---\n\n### How Generation Works\n\n1. **Header & Preamble (`fillHeader`, `manPreamble`)**:\n   - Sets up metadata such as the man page title, section (defaults to `\"1\"`), date, source, and manual (`doc/man_docs.go:118-141`).\n   - Generates standard man sections using a markdown-like structure (`doc/man_docs.go:143-157`):\n     - `# NAME` (Command name and short description)\n     - `# SYNOPSIS` (`cmd.UseLine()`)\n     - `# DESCRIPTION` (`cmd.Long` or fallback to `cmd.Short`)\n\n2. **Flags and Options (`manPrintOptions`, `manPrintFlags`)**:\n   - Inspects the command's non-inherited and inherited/persistent flags (`pflag`).\n   - Generates `# OPTIONS` and `# OPTIONS INHERITED FROM PARENT COMMANDS` sections with flag shorthands, names, types, default values, and usage descriptions (`doc/man_docs.go:159-200`).\n\n3. **Examples & See Also (`genMan`)**:\n   - Adds an `# EXAMPLE` section if `cmd.Example` is defined (`doc/man_docs.go:208-211`).\n   - Automatically builds a `# SEE ALSO` section referencing parent commands and subcommands (sorted alphabetically) using roff-style cross-references like `**parent-command(section)**` (`doc/man_docs.go:212-237`).\n   - Appends a `# HISTORY` / generation timestamp tag unless disabled (`doc/man_docs.go:238-240`).\n\n4. **Rendering (`md2man`)**:\n   - The intermediate Markdown buffer is passed to `md2man.Render(...)` to produce the final roff-formatted man page output (`doc/man_docs.go:114`)."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How are mutually exclusive or required-together flags validated?",
+   "gold": [
+    "flag_groups.go"
+   ],
+   "gold_cited": true,
+   "citations": 14,
+   "valid": 14,
+   "grounded": 14,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 20881,
+   "output_tokens": 843,
+   "latency_ms": 50803.3,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "In Cobra, mutually exclusive, required-together, and one-required flags are validated via `Command.ValidateFlagGroups()` using annotations attached to flags during configuration (`flag_groups.go:79-109`).\n\n### 1. Marking Flags\nWhen you configure flag relationships using methods on `cobra.Command`, Cobra stores space-separated lists of the group's flag names into the flag's `pflag.Flag.Annotations` map (`flag_groups.go:31-77`):\n* **Required Together:** `MarkFlagsRequiredTogether(...)` sets the `cobra_annotation_required_if_others_set` annotation (`flag_groups.go:26, 31-45`).\n* **One Required:** `MarkFlagsOneRequired(...)` sets the `cobra_annotation_one_required` annotation (`flag_groups.go:27, 47-61`).\n* **Mutually Exclusive:** `MarkFlagsMutuallyExclusive(...)` sets the `cobra_annotation_mutually_exclusive` annotation (`flag_groups.go:28, 63-77`).\n\n---\n\n### 2. Validation Logic (`ValidateFlagGroups`)\nWhen `ValidateFlagGroups()` runs on a command:\n1. It iterates over all flags using `flags.VisitAll` and populates status maps grouping flags by their group definition string (`flag_groups.go:91-97`).\n2. A group is only validated if **all** flags in that group are defined on the command (`flag_groups.go:128-131`).\n3. Each validation rule is checked separately:\n\n#### Mutually Exclusive Flags (`validateExclusiveFlagGroups`)\n* Counts how many flags in the exclusive group are set (`pflag.Changed == true`) (`flag_groups.go:191-\n197`).\n* If **more than one** flag in the group is set (`len(set) > 1`), validation fails and returns an error (`flag_groups.go:198-204`):\n  > `\"if any flags in the group [...] are set none of the others can be; [...] were all set\"`\n\n#### Required-Together Flags (`validateRequiredFlagGroups`)\n* Counts how many flags in the group are unset (`!isSet`) (`flag_groups.go:149-154`).\n* If **some (but not all)** flags in the group are set (`0 < len(unset) < len(group)`), validation fails and returns an error (`flag_groups.go:155-161`):\n  > `\"if any flags in the group [...] are set they must all be set; missing [...]\"`\n* If *none* of the flags are set (`len(unset) == len(group)`) or *all* of them are set (`len(unset) == 0`), validation passes (`flag_groups.go:155`).\n\n#### One-Required Flags (`validateOneRequiredFlagGroups`)\n* Counts how many flags in the group are set (`isSet == true`) (`flag_groups.go:171-176`).\n* If **zero** flags in the group are set (`len(set) < 1`), validation fails and returns an error (`flag_groups.go:177-184`):\n  > `\"at least one of the flags in the group [...] is required\"`"
+  },
+  {
+   "dataset": "cobra",
+   "q": "How does the hidden __complete command compute dynamic shell completions?",
+   "gold": [
+    "completions.go"
+   ],
+   "gold_cited": true,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 70144,
+   "output_tokens": 939,
+   "latency_ms": 118909.9,
+   "tools": [
+    "grep",
+    "search_code",
+    "search_code",
+    "read_file",
+    "search_code",
+    "read_file"
+   ],
+   "answer": "The hidden `__complete` command (and its alias `__completeNoDesc`) computes dynamic shell completions by inspecting the partial command-line arguments passed to it, locating the target command, parsing flags, and gathering matching suggestions (subcommands, flags, valid arguments, or custom completion functions) along with a shell directive.\n\n### How it Works (Step-by-Step):\n\n1. **Initialization (`initCompleteCmd`)**:\n   - Cobra automatically registers a hidden `__complete` command (`ShellCompRequestCmd`) via `initCompleteCmd` during execution if invoked or configured `completions.go:230-231`.\n   - It is configured with `DisableFlagParsing: true` and `Args: MinimumNArgs(1)` so it can receive the raw shell command line as arguments `completions.go:236-239`.\n\n2. **Resolution & Parsing (`getCompletions`)**:\n   - **Target Finding**: It separates the word being completed (`toComplete := args[len(args)-1]`) from the preceding arguments (`trimmedArgs`). It then uses `Find()` (or `Traverse()`) on the root command to resolve the exact subcommand (`finalCmd`) that the user is trying to complete `completions.go:319-344`.\n   - **Flag Parsing**: It parses the flags present in `finalArgs` against `finalCmd` to understand the current context and check for required flags or already provided inputs `completions.go:376-389`.\n   - **Flag Value Completion**: If the user is completing the value of a specific flag (determined via `checkIfFlagCompletion`), it checks flag annotations for file extension filters (`BashCompFilenameExt`) or subdirectory filters (`BashCompSubdirsInDir`) `completions.go:365,406-426`.\n\n3. **Generating Suggestions & Directives**:\n   - **Flag Name Completion**: If completing a flag name (i.e., starting with `-`), it lists available inherited and non-inherited flags (including required flags) `completions.go:441-474`.\n   - **Subcommand & Argument Completion**: If completing arguments/subcommands, it checks:\n     - Available subcommands matching the prefix `completions.go:520-527`.\n     - Static `ValidArgs` or `ArgAliases` defined on `finalCmd` `completions.go:535-555`.\n     - Registered custom completion functions (`ValidArgsFunction` for commands or `flagCompletionFunctions` for flags), invoking them with `completionFn(finalCmd, finalArgs, toComplete)` `completions.go:568-582`.\n   - **Directives**: It determines a `ShellCompDirective` bitmask (e.g., `ShellCompDirectiveNoSpace`, `ShellCompDirectiveNoFileComp`, `ShellCompDirectiveFilterFileExt`, etc.) to instruct the shell how to handle the output `completions.go:43-52, 492-499`.\n\n4. **Formatting and Output**:\n   - The `Run` closure of `__complete` prints each completion choice line-by-line (handling options like disabling descriptions if `__completeNoDesc` or active help is toggled) and ends with the directive format `:<directive>\\n` for the shell script to parse `completions.go:252-301`.\n\n### Unverified\n- Exact details of the caller shell scripts (e.g., Bash/Zsh/Fish script implementation details invoking `__complete`) beyond the Go side of completion handling."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How does cobra suggest a similar command when the user mistypes one?",
+   "gold": [
+    "command.go"
+   ],
+   "gold_cited": true,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 24120,
+   "output_tokens": 547,
+   "latency_ms": 47578.5,
+   "tools": [
+    "search_code",
+    "grep",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "When a user mistypes a command, Cobra automatically generates and prints a \"Did you mean this?\" suggestion using the `SuggestionsFor` and `findSuggestions` methods (`command.go:781-796`, `command.go:862-881`). \n\nCobra determines suggestions through the following logic:\n\n1. **Availability Check**: It iterates over all available subcommands (`cmd.IsAvailableCommand()`) of the current command (`command.go:865-866`).\n2. **Levenshtein Distance**: It calculates the string distance between the mistyped name (`typedName`) and each subcommand's name using an implementation of Levenshtein distance (`command.go:867`). By default, if the distance is less than or equal to `SuggestionsMinimumDistance` (which defaults to `2` if unset), the subcommand is suggested (`command.go:785-787`, `command.go:868`).\n3. **Prefix Matching**: It checks case-insensitively if the subcommand's name starts with the typed string (`suggestByPrefix`) (`command.go:869`).\n4. **Explicit `SuggestFor`**: It checks if the mistyped name case-insensitively matches any explicit strings defined in a command's `SuggestFor` attribute (`command.go:873-877`), allowing suggestions for custom keywords or synonyms (e.g., suggesting `delete` when `remove` is typed) (`site/content/user_guide.md:798-816`).\n\n### Configuration\nDevelopers can customize or disable this behavior via configuration fields on the `Command` struct (`site/content/user_guide.md:789-796`):\n- `command.DisableSuggestions = true` disables suggestions entirely (`command.go:782-784`).\n- `command.SuggestionsMinimumDistance = N` changes the threshold for Levenshtein distance (`command.go:785-787`)."
+  },
+  {
+   "dataset": "cobra",
+   "q": "In what order are the PersistentPreRun and PreRun hooks executed?",
+   "gold": [
+    "command.go"
+   ],
+   "gold_cited": true,
+   "citations": 8,
+   "valid": 8,
+   "grounded": 8,
+   "steps": 1,
+   "llm_calls": 2,
+   "input_tokens": 5854,
+   "output_tokens": 325,
+   "latency_ms": 15471.8,
+   "tools": [
+    "search_code"
+   ],
+   "answer": "In Cobra, **`PersistentPreRun`** executes before **`PreRun`** (`command.go:102-106`, `site/content/user_guide.md:693-698`).\n\nSpecifically:\n\n1. **`PersistentPreRun`** runs first. If `EnableTraverseRunHooks` is `true`, parent commands' `PersistentPreRun` hooks execute in top-down order (from the root parent down to the target command), followed by the target command's own `PersistentPreRun` (if defined and not overridden/skipped depending on traversal settings) (`command.go:975-996`, `command_test.go:1698-1715`). By default (`EnableTraverseRunHooks = false`), only the first found `PersistentPreRun` in the command chain is executed (`site/content/user_guide.md:771-775`).\n2. **`PreRun`** runs next, immediately after the persistent pre-run hook(s) and before the main `Run` function (`command.go:997-1007`, `site/content/user_guide.md:693-698`). `PreRun` is not inherited by child commands (`command.go:121-122`, `site/content/user_guide.md:691`)."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How are the default help command and help flag added?",
+   "error": "gemini call failed: [WinError 10054] An existing connection was forcibly closed by the remote host",
+   "latency_ms": 275878.7996000028
+  },
+  {
+   "dataset": "cobra",
+   "q": "What does OnInitialize do?",
+   "gold": [
+    "cobra.go"
+   ],
+   "gold_cited": true,
+   "citations": 5,
+   "valid": 5,
+   "grounded": 5,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 17497,
+   "output_tokens": 339,
+   "latency_ms": 42874.4,
+   "tools": [
+    "grep",
+    "read_file",
+    "grep",
+    "read_file",
+    "grep",
+    "read_file"
+   ],
+   "answer": "`OnInitialize` is a function in Cobra that registers one or more initializer functions to be run when any command's `Execute` method is called (`cobra.go:97-101`).\n\n### Details:\n* **Function Signature:** `func OnInitialize(y ...func())` (`cobra.go:99`)\n* **Execution Timing:** The passed functions are stored in a global slice (`initializers`) (`cobra.go:42,100`) and executed via `c.preRun()` when a command's execution runs (`command.go:959,1047-1050`).\n* **Common Use Case:** It is frequently used in package `init()` functions to set up configurations (such as loading configuration files via Viper) before any command runs (`site/content/user_guide.md:101`)."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How is zsh completion supported?",
+   "gold": [
+    "zsh_completions.go"
+   ],
+   "gold_cited": true,
+   "citations": 6,
+   "valid": 6,
+   "grounded": 6,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 16748,
+   "output_tokens": 526,
+   "latency_ms": 45545.6,
+   "tools": [
+    "search_code",
+    "search_code",
+    "search_code"
+   ],
+   "answer": "Cobra supports Zsh shell completion through dynamic script generation, command methods, and the standard completion subcommand. \n\n### 1. Programmatic Generation Methods on `Command`\nCobra\n provides methods on `*Command` to generate Zsh completion scripts, either writing to an `io.Writer` or directly to a file, with or without descriptions:\n- `GenZshCompletion(w io.Writer) error` (`zsh_completions.go:29-33`)\n- `GenZshCompletionNoDesc(w io.Writer) error` (`zsh_completions.go:40-44`)\n- `GenZshCompletionFile(filename string) error` (`zsh_completions.go:24-27`)\n- `GenZshCompletionFileNoDesc(filename string) error` (`zsh_completions.go:35-38`)\n\n### 2. Default `completion zsh` Subcommand\nWhen `InitDefaultCompletionCmd()` is called on the root command, Cobra automatically adds a `completion` subcommand with a `zsh` sub-command (`completions.go:870-930`). Running `<app> completion zsh` outputs the Zsh completion script.\n\n### 3. How the Zsh Completion Script Works\nThe generated Zsh script (`zsh_completions.go:87-308`) defines a completion function (`_appname`) that:\n- Truncates and inspects the command-line words up to the cursor position (`CURRENT`).\n- Executes the Cobra binary dynamically under the hood (`eval ${requestComp}`) with special request flags (`__complete` or `__completeNoDesc`) to fetch completions and directives from your Go code at runtime.\n- Parses directives (such as `ShellCompDirectiveError`, `ShellCompDirectiveNoSpace`, `ShellCompDirectiveNoFileComp`, `ShellCompDirectiveFilterFileExt`, `ShellCompDirectiveFilterDirs`, and `ShellCompDirectiveKeepOrder`).\n- Handles ActiveHelp messages and passes completions to Zsh's built-in `_describe` or `_files` utilities."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How do commands provide active help messages during completion?",
+   "gold": [
+    "active_help.go"
+   ],
+   "gold_cited": false,
+   "citations": 4,
+   "valid": 4,
+   "grounded": 4,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 21511,
+   "output_tokens": 575,
+   "latency_ms": 30931.2,
+   "tools": [
+    "search_code",
+    "search_code",
+    "search_code"
+   ],
+   "answer": "Commands provide\n active help messages during completion by appending them to the list of completion choices inside their dynamic completion functions (`ValidArgsFunction` or flag completion functions registered via `RegisterFlagCompletionFunc`) using the `cobra.AppendActiveHelp(...)` helper function `site/content/active_help.md:32-94`.\n\n### Key Mechanisms:\n\n1. **Appending Active Help Messages:**\n   Inside a completion function, commands can check conditions (such as the number of arguments or current input) and add active help strings to their completion slice using `cobra.AppendActiveHelp(comps, \"message\")` `site/content/active_help.md:32-94`:\n   ```go\n   ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {\n       var comps []cobra.Completion\n       if len(args) == 0 {\n           comps = cobra.AppendActiveHelp(comps, \"You must choose a name for the repo you are adding\")\n       }\n       return comps, cobra.ShellCompDirectiveNoFileComp\n   },\n   ```\n\n2. **Configuration & User Control via Environment Variables:**\n   Programs can allow users to configure or disable active help levels using environment variables named `<PROGRAM>_ACTIVE_HELP` (or globally via `COBRA_ACTIVE_HELP`). Inside completion functions, commands can query this configuration using `cobra.GetActiveHelpConfig(cmd)` to conditionally include active help messages `site/content/active_help.md:32-95`:\n   ```go\n   activeHelpLevel := cobra.GetActiveHelpConfig(cmd)\n   if activeHelpLevel != \"off\" {\n       comps = cobra.AppendActiveHelp(comps, \"Help message here\")\n   }\n   ```\n   *(Note: Setting either `<PROGRAM>_ACTIVE_HELP` or `COBRA_ACTIVE_HELP` to `\"0\"` automatically disables all active help output `site/content/active_help.md:95-104`).*\n\n3. **Shell Support:**\n   Active help is processed by Cobra's completion generation scripts and displayed in supported shells (**Bash v2+** and **Zsh**) when completion is triggered `site/content/active_help.md:20-25`."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How is Markdown documentation generated for each command?",
+   "gold": [
+    "doc/md_docs.go"
+   ],
+   "gold_cited": true,
+   "citations": 14,
+   "valid": 14,
+   "grounded": 14,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 13294,
+   "output_tokens": 746,
+   "latency_ms": 50521.7,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Cobra generates Markdown documentation for commands using functions in the `doc` package (`doc/md_docs.go`), primarily via **`GenMarkdown`**, **`GenMarkdownTree`**, or their customizable counterparts **`GenMarkdownCustom`** and **`GenMarkdownTreeCustom`** `doc/md_docs.go:51-131`, `site/content/docgen/md.md:72-116`.\n\n### Key Functions\n\n* **`GenMarkdown(cmd *cobra.Command, w io.Writer)`**: Generates Markdown documentation for a single command and writes it to the provided `io.Writer` `doc/md_docs.go:51-54`.\n* **`GenMarkdownTree(cmd *cobra.Command, dir string)`**: Recursively generates individual Markdown files for a command and all its available descendants inside the specified directory `doc/md_docs.go:119-129`.\n* **`GenMarkdownCustom` / `GenMarkdownTreeCustom`**: Allow passing custom functions such as a `filePrepender` (e.g., to add front matter for Hugo) and a `linkHandler` (to customize links between command pages) `doc/md_docs.go:56-57, 131-132`, `site/content/docgen/md.md:72-116`.\n\n### Structure of the Generated Markdown\n\nFor each command, the generated Markdown document includes:\n\n1. **Heading**: Uses the full command path (`## <command path>`) `doc/md_docs.go:64`.\n2. **Short Description**: The command's `Short` description string `doc/md_docs.go:65`.\n3. **Synopsis**: If `Long` description is present, it includes a `### Synopsis` section with the long description text `doc/md_docs.go:66-69`.\n4. **Usage / Example**: \n   - If runnable, outputs the `UseLine()` inside a code block `doc/md_docs.go:71-73`.\n   - If examples are provided (`Example`), outputs them under `### Examples` `doc/md_docs.go:75-78`.\n5. **Options**: \n   - Local/non-inherited flags are listed under `### Options` using `flags.PrintDefaults()` inside a code block `doc/md_docs.go:32-39`.\n   - Inherited parent flags are listed under `### Options inherited from parent commands` `doc/md_docs.go:41-47`.\n6. **See Also**: Lists links to the parent command (if any) and available child subcommands under `### SEE ALSO` `doc/md_docs.go:83-111`.\n7. **Auto-generated Tag**: Appends an auto-generation timestamp unless `DisableAutoGenTag` is set on the command `doc/md_docs.go:112-114`."
+  },
+  {
+   "dataset": "cobra",
+   "q": "What happens on Windows when the program is started from Explorer instead of a terminal?",
+   "gold": [
+    "command_win.go",
+    "cobra.go"
+   ],
+   "gold_cited": true,
+   "citations": 9,
+   "valid": 9,
+   "grounded": 9,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 18523,
+   "output_tokens": 642,
+   "latency_ms": 37668.5,
+   "tools": [
+    "grep",
+    "search_code",
+    "read_file",
+    "read_file",
+    "search_code"
+   ],
+   "answer": "When a Cobra program is started from Windows Explorer (`explorer.exe`) rather than a terminal, Cobra triggers a built-in protection mechanism known as **\"mousetrap\"** (via `github.com/inconshreveable/mousetrap`) `command_win.go:25-39`. \n\nSpecifically, the following behavior occurs:\n\n1. **Help Text Display:** \n   During execution (`ExecuteC`), Cobra runs a Windows-specific pre-execution hook (`preExecHook`) `command.go:1093-1096, command_win.go:30-41`. If `mousetrap.StartedByExplorer()` returns true and `MousetrapHelpText` is non-empty, Cobra prints the warning message defined in `MousetrapHelpText` `cobra.go:68-75, command_win.go:31`:\n   ```go\n   var MousetrapHelpText = `This is a command line tool.\n\n   You need to open cmd.exe and run it from there.\n   `\n   ```\n\n2. **Pause / Wait:**\n   After printing the message, Cobra pauses before exiting so the user can read it in the fleeting console window that Explorer spawns:\n   - If `MousetrapDisplayDuration` is greater than 0 (default is `5 * time.Second`), it sleeps for that duration `cobra.go:77-80, command_win.go:33-34`.\n   - If `MousetrapDisplayDuration` is set to `0`, it prints `\"Press return to continue...\"` and waits for the user to press the Return key (`fmt.Scanln()`) `cobra.go:77-80, command_win.go:35-37`.\n\n3. **Program Exit:**\n   The program exits with code `1` (`os.Exit(1)`) `command_win.go:39`, preventing the CLI app from failing silently or running incorrectly without a proper terminal environment.\n\n### Customization / Disabling\n* You can change the message or disable it entirely by setting `cobra.MousetrapHelpText = \"\"` `cobra.go:68-75`.\n* You can adjust the display duration using `cobra.MousetrapDisplayDuration` `cobra.go:77-80`."
+  },
+  {
+   "dataset": "cobra",
+   "q": "How is fish shell completion generated?",
+   "gold": [
+    "fish_completions.go"
+   ],
+   "gold_cited": true,
+   "citations": 8,
+   "valid": 8,
+   "grounded": 8,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 20653,
+   "output_tokens": 590,
+   "latency_ms": 32025.8,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Fish shell completion in Cobra is generated dynamically as a Fish shell script that queries the compiled Go binary at runtime (`site/content/completions/_index.md:527-529`, `fish_completions.go:25-273`).\n\n### 1. Generation API\nUsers (or generator scripts) generate the fish completion script from a root `cobra.Command` using:\n- `Command.GenFishCompletion(w io.Writer, includeDesc bool)` `fish_completions.go:275-281`\n- `Command.GenFishCompletionFile(filename string, includeDesc bool)` `fish_completions.go:283-292`\n\n### 2. Structure of the Generated Fish Script\nThe generated script defines helper functions in Fish shell and sets up the completion bindings using Fish's built-in `complete` command `fish_completions.go:25-273`:\n\n- **`__<command>_perform_completion`**: Extracts the current command-line arguments using `commandline -opc` and `commandline -ct`, and invokes the Cobra program with special environment/request variables (e.g. `__complete` or `__completeNoDesc`) to dynamically fetch completion choices and directives from the Cobra binary `fish_completions.go:44-90`.\n- **`__<command>_prepare_completions`**: Caches the completion results, parses completion directives (handling error checks, `nospace`, file completion fallback, etc.), and populates the global `$__<command>_comp_results` array `fish_completions.go:149-246`.\n- **`__<command>_requires_order_preservation`**: Checks whether completion order should be kept intact based on the directives returned by the binary `fish_completions.go:119-143`.\n- **Fish `complete` Bindings**: Registers the completion handler for the program (`complete -c <program> ...`), utilizing `-a '$__<command>_comp_results'` to supply the completions generated on-the-fly by the Cobra application `fish_completions.go:248-273`."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are inbound email replies classified?",
+   "gold": [
+    "app/automation/reply_classifier.py",
+    "app/automation/keyword_classifier.py"
+   ],
+   "gold_cited": true,
+   "citations": 15,
+   "valid": 15,
+   "grounded": 15,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 30105,
+   "output_tokens": 893,
+   "latency_ms": 10156.8,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Inbound email replies are classified using a **two-stage fallback strategy** that categorizes the reply text into one of five predefined intent labels `app/automation/reply_classifier.py:47-56`:\n\n### 1. The 5 Intent Categories\n* **`interested`**: Positive reply, wants to know more, or is open to conversation `app/automation/reply_classifier.py:145`.\n* **`not_interested`**: Explicitly declines, asks to unsubscribe, or indicates the offer is not relevant `app/automation/reply_classifier.py:146`.\n* **`meeting_request`**: Explicitly asks to book a call, meeting, or demo `app/automation/reply_classifier.py:147`.\n* **`out_of_office`**: Automated vacation or OOO reply `app/automation/reply_classifier.py:148`.\n* **`other`**: Fallback/ambiguous category for anything that doesn't fit the above `app/automation/reply_classifier.py:42-43, 149`.\n\n---\n\n### 2. Two-Stage Classification Strategy\n\n#### Stage 1: Gemini AI (`_call_gemini_classifier`)\n* **Primary engine**: Uses the Gemini API (model `gemini-2.5-flash-lite`) `app/automation/reply_classifier.py:70-74, 123`.\n* **Prompt structure**: The first ~500 characters of the email body are sent to Gemini with strict instructions to return **only** the single lowercase category label with no punctuation or explanation `app/automation/reply_classifier.py:130-143`.\n* **Validation**: The response is validated against `VALID_LABELS`. If valid, that label is returned `app/automation/reply_classifier.py:32-38, 114`.\n\n#### Stage 2: Keyword-Based Fallback (`classify_by_keywords`)\n* **Graceful fallback**: If Gemini fails (due to network errors, missing API key, rate limits, or invalid output), the system falls back to a deterministic, offline keyword-matching classifier `app/automation/reply_classifier.py:76-87, app/automation/keyword_classifier.py:1-12`.\n* **Dataset**: Scans the email text against phrases loaded from `data/reply_keywords.json` (`auto_reply`, `meeting_request`, `negative`, `positive`, and `neutral` categories) and maps them to the corresponding labels `app/automation/keyword_classifier.py:10-38`.\n* **Ultimate safety**: If both classifiers fail, it defaults to `\"other\"` to prevent pipeline crashes `app/automation/reply_classifier.py:89-94`.\n\n---\n\n### 3. Pipeline Integration & Scoring\nWhen running `scripts/check_replies.py`, inbound replies fetched via IMAP are matched against existing leads. Once classified, the lead's status is updated and assigned a priority score based on `CLASSIFICATION_SCORES` `app/database/models.py:40-53, scripts/check_replies.py:410-417`:\n* `meeting_request` & `interested` \u2192 Higher priority scores (`PriorityScore.MEETING_REQUEST` / `PriorityScore.INTERESTED`)\n* `not_interested` \u2192 `PriorityScore.NOT_INTERESTED`\n* `out_of_office` & `other` \u2192 Standard replied score (`PriorityScore.REPLIED`)"
+  },
+  {
+   "dataset": "founderos",
+   "q": "Which scheduling library runs the background automation jobs and how are they registered?",
+   "gold": [
+    "app/automation/scheduler.py"
+   ],
+   "gold_cited": true,
+   "citations": 9,
+   "valid": 9,
+   "grounded": 9,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 31516,
+   "output_tokens": 577,
+   "latency_ms": 35570.7,
+   "tools": [
+    "search_code",
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "The background automation jobs are run using **APScheduler** (`BackgroundScheduler`) `app/automation/scheduler.py:1-41`.\n\n### How They Are Registered\n\n1. **Initialization on App Startup**:\n   During Flask application factory initialization (`create_app` in `app/pipeline/__init__.py`), `start_scheduler()` is called `app/pipeline/__init__.py:67-68`.\n\n2. **Scheduler Setup & Job Registration**:\n   Inside `start_scheduler()` in `app/automation/scheduler.py:135-216`, an instance of `BackgroundScheduler` is created and configured with job defaults (`coalesce=True`, `max_instances=1`, etc.) `app/automation/scheduler.py:175-181`.\n\n3. **Registered Jobs**:\n   Using `_scheduler.add_job()` with an `IntervalTrigger`, the following tasks are registered:\n   - **`run_followups`**: Calls `job_run_followups` (executing `run_followups.py`) every **60 minutes** `app/automation/scheduler.py:184-190`.\n   - **`send_intros`**: Calls `job_send_intros` every **30 minutes** `app/automation/scheduler.py:192-198`.\n   - **`check_replies`**: Calls `job_check_replies` (executing `check_replies.py`) every **30 minutes** `app/automation/scheduler.py:208-214`.\n\n4. **Lifecycle & Reloader Safeguards**:\n   - The scheduler runs in a daemon background thread (`_scheduler.start()`) so it automatically stops when the Flask process exits `app/automation/scheduler.py:216`.\n   - It includes checks for `WERKZEUG_RUN_MAIN` to prevent duplicate initialization when Flask's debug reloader spawns parent/child processes `app/automation/scheduler.py:153-157`."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are leads imported from an uploaded CSV file?",
+   "gold": [
+    "app/imports/processor.py",
+    "app/imports/jobs.py"
+   ],
+   "gold_cited": true,
+   "citations": 17,
+   "valid": 17,
+   "grounded": 17,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 22084,
+   "output_tokens": 1065,
+   "latency_ms": 76621.7,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Leads are imported from uploaded CSV files securely and asynchronously through a dedicated background job workflow (`app/imports/processor.py` and `app/leads/routes.py`). \n\nHere is how the import process works step-by-step:\n\n### 1. Request Validation & Rate Limiting (`app/leads/routes.py`)\n* **Rate Limiting:** Each request to `/leads/import` is rate-limited per IP address (`IMPORT_RATE_MAX = 5` uploads per `60` seconds) `app/leads/routes.py:338-368`.\n* **File Checks:** The uploaded file is checked for presence, allowed extension (`.csv`), size limit (maximum **5 MB**), and UTF-8 encoding/binary safety `app/leads/routes.py:370-400`, `app/imports/processor.py:143-162`.\n* **Background Execution:** Once validated, the raw bytes are passed to an asynchronous background thread via `start_import_job()`, and a `job_id` is generated and returned immediately `app/imports/processor.py:249-266`.\n\n### 2. CSV Parsing & Header Normalisation (`app/imports/processor.py`)\n* **Decoding:** The file bytes are decoded using `utf-8-sig` (to gracefully handle BOM markers) and checked for null bytes to prevent binary disguise `app/imports/processor.py:151-162`.\n* **Headers:** Using Python's `csv.DictReader`, headers are stripped and lowercased (`reader.fieldnames = [h.strip().lower() for h in reader.fieldnames]`) `app/imports/processor.py:165-173`.\n* **Column Rules:**\n  * An `\"email\"` column is **mandatory**; otherwise, the job fails `app/imports/processor.py:175-178`.\n  * Allowed columns are restricted to `name`, `email`, `company`, `title`, `website`, and `campaign` `app/imports/processor.py:39`. Unknown columns are ignored with a warning `app/imports/processor.py:180-184`.\n\n### 3. Row-Level Validation & Security (`app/imports/processor.py`)\n* **Injection Prevention:** \n  * **CSV Injection Protection:** Any field starting with formula/injection characters (`=`, `+`, `-`, `@`) has an apostrophe prepended (`_sanitize`) `app/imports/processor.py:79-87`.\n  * **XSS / Script Protection:** Values are scanned using a regular expression (`_DANGER`) for script tags, javascript URIs, base64 data payloads, and event handlers (`on*=`). Rows containing dangerous content are rejected `app/imports/processor.py:94-110`.\n* **Email & Name Validation:** Emails are verified using regex (`_EMAIL_RE`) `app/imports/processor.py:90-91, 116-118`. If the `name` column is blank, a fallback name is automatically derived from the email prefix (e.g., `john` from `john@example.com`) `app/imports/processor.py:119-120`.\n\n### 4. Database Insertion & Duplicate Handling (`app/imports/processor.py`)\n* **Duplicate Detection:** Existing lead emails are pre-loaded from the database in a single query to check for duplicates (`existing`) `app/imports/processor.py:190-194`.\n* **Deduplication:** \n  * Rows whose email already exists in the database are **skipped** (`job.skipped`) `app/imports/processor.py:207-210`.\n  * Intra-file duplicates are also caught and skipped (`existing.add(email)`) `app/imports/processor.py:220`.\n* **Persistence:** Valid, non-duplicate leads are added using `add_lead()`, associating them with their campaign (defaulting to `\"default\"`) and tracking job metrics (`imported`, `skipped`, `rejected`, `errors`) `app/imports/processor.py:212-225`."
+  },
+  {
+   "dataset": "founderos",
+   "q": "Where is the LLM used to write the outreach email copy?",
+   "gold": [
+    "app/ai/email_generator.py"
+   ],
+   "gold_cited": false,
+   "citations": 4,
+   "valid": 4,
+   "grounded": 4,
+   "steps": 2,
+   "llm_calls": 3,
+   "input_tokens": 10911,
+   "output_tokens": 289,
+   "latency_ms": 46275.4,
+   "tools": [
+    "search_code",
+    "search_code"
+   ],
+   "answer": "The LLM (specifically Google's Gemini API via the `google.generativeai` library) is used to write outreach email copy in **`app/automation/followup_engine.py`** `app/automation/followup_engine.py:96-395`.\n\nSpecifically:\n- **Intro emails (stage 0 / first contact):** Generated via `_call_gemini_intro()` using a prompt tailored\n for cold outreach introductions `app/automation/followup_engine.py:336-395`.\n- **Follow-up emails (stages 1\u20133):** Generated via `_call_gemini()` using stage-specific instructions (friendly, direct, or final follow-up) `app/automation/followup_engine.py:95-155`.\n\nIf Gemini hits rate limits, quotas, or other errors, `_generate_email_content()` and `_generate_intro_content()` automatically fall back to static templates from `app/ai/email_generator.py` `app/automation/followup_engine.py:221-333`."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How does the follow-up engine decide when the next follow-up email is due?",
+   "gold": [
+    "app/automation/followup_engine.py"
+   ],
+   "gold_cited": true,
+   "citations": 10,
+   "valid": 10,
+   "grounded": 10,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 45950,
+   "output_tokens": 712,
+   "latency_ms": 81042.4,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "The follow-up engine decides when the next follow-up email is due by evaluating a set of predefined **`FOLLOWUP_RULES`** against each lead's current stage, status, and time elapsed since last contact (`app/automation/followup_engine.py:46-50`). \n\nSpecifically, eligibility is computed via `_is_eligible()` using these exact conditions `app/automation/followup_engine.py:602-626`:\n\n1. **Status check**: The lead's status must **not** be in `STOP_STATUSES` (`{\"replied\", \"won\", \"lost\"}`) (`app/automation/followup_engine.py:599,614-615`).\n2. **Stage match**: The lead's current `followup_stage` must exactly match the rule's target `stage` (`app/automation/followup_engine.py:617-618`).\n3. **Optional Status Check**: If a rule specifies a `status_check` (for example, Follow-up 1 checks that `status == \"contacted\"`), the lead's status must match it (`app/automation/followup_engine.py:46-47,619-620`).\n4. **Last Contacted Time**: The lead must have a recorded `last_contacted` timestamp (`app/automation/followup_engine.py:621-625`).\n5. **Minimum Elapsed Days (`min_days`)**: The time elapsed between the current UTC time and `last_contacted` must be greater than or equal to the rule's `min_days` (`app/automation/followup_engine.py:626`).\n\n### The Schedule (`FOLLOWUP_RULES`)\n* **Follow-up 1**: Due after a minimum of **2 days** (status must be `\"contacted\"`) (`app/automation/followup_engine.py:47`).\n* **Follow-up 2**: Due after a minimum of **5 days** (`app/automation/followup_engine.py:48`).\n* **Follow-up 3**: Due after a minimum of **10 days** (`app/automation/followup_engine.py:49`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How does the app poll the mailbox over IMAP to find replies?",
+   "gold": [
+    "scripts/check_replies.py"
+   ],
+   "gold_cited": true,
+   "citations": 10,
+   "valid": 10,
+   "grounded": 10,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 23369,
+   "output_tokens": 766,
+   "latency_ms": 39357.7,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "FounderOS polls the mailbox over IMAP via the `scripts/check_replies.py` script (`job_check_replies()` in `app/automation/scheduler.py` runs it periodically) using Python\u2019s built-in `imaplib` and `email` libraries. \n\nHere is how the polling and reply detection process works step-by-step:\n\n1. **Connection & Authentication (`_connect_imap`)**:\n   - Reads email settings (`imap_host`, `imap_port`, `username`, `password`) from configuration (`config.json`) scripts/check_replies.py:68-96.\n   - Opens a secure connection via `imaplib.IMAP4_SSL(host, port)` and authenticates using `conn.login(username, password)` scripts/check_replies.py:93-94.\n\n2. **Selecting INBOX and Searching (`_fetch_recent_emails`)**:\n   - Selects the mailbox INBOX in read-only mode: `conn.select(\"INBOX\", readonly=True)` scripts/check_replies.py:175.\n   - Computes a date threshold (`days` back from the current UTC time, default is 7 days) and formats it as an IMAP date string (e.g., `01-Jan-2024`) scripts/check_replies.py:177-178.\n   - Searches for messages received since that date using `conn.search(None, f'(SINCE \"{since_str}\")')` scripts/check_replies.py:181.\n\n3. **Fetching and Parsing Messages**:\n   - For each matching message ID, it fetches the full RFC822 raw message bytes using `conn.fetch(msg_id, \"(RFC822)\")` scripts/check_replies.py:194.\n   - Parses the raw bytes into an `email.message.Message` object using `email.message_from_bytes()` scripts/check_replies.py:200.\n   - Extracts and decodes the sender's email address from the `From` header (using `parseaddr` and header decoding) scripts/check_replies.py:199-205.\n   - Extracts the plain-text body by walking the MIME multipart tree (falling back to HTML stripped of tags if no `text/plain` part is present) scripts/check_replies.py:120-154, 206.\n\n4. **Matching & Processing**:\n   - Iterates through fetched emails, checks if the sender email matches an existing lead in the database (`Lead.email == sender_email`), and if found, classifies the reply body using Gemini AI to update lead status and stop automated follow-ups scripts/check_replies.py:222-293, 309-368."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are bounced emails detected and handled?",
+   "gold": [
+    "app/bounce/service.py"
+   ],
+   "gold_cited": true,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 33155,
+   "output_tokens": 705,
+   "latency_ms": 53269.0,
+   "tools": [
+    "grep",
+    "read_file",
+    "find_references",
+    "grep",
+    "grep",
+    "grep"
+   ],
+   "answer": "Bounced emails are detected and handled through the **`BounceService`** class (`app/bounce/service.py:43`). \n\n### 1. Detection and Classification\n* **SMTP Exception Classification:** `BounceService.classify_smtp_error(error)` inspects SMTP exceptions (such as `SMTPRecipientsRefused`, `SMTPServerDisconnected`, `SMTPConnectError`, or regex-matched status codes in error strings) to categorize bounce events (`app/bounce/service.py:166-198`):\n  * **Hard Bounces:** Identified by `5xx` SMTP codes (e.g., permanent failures where an address does not exist) (`app/bounce/service.py:8, 181-182`).\n  * **Soft Bounces:** Identified by `4xx` SMTP codes (e.g., temporary delivery failures like mailbox full or server busy) (`app/bounce/service.py:9, 183-184`).\n  * **Format/Invalid Checks:** Pre-send email validation checks format and domain MX records via `validate_email` (`app/bounce/service.py:139-164`).\n\n### 2. Handling and Suppression\n* **Recording Bounces:** `BounceService.record_bounce(...)` logs the bounce event into the database via `BounceRecord`, capturing the email address, lead ID, bounce type, SMTP error code, and error message (`app/bounce/service.py:46-80`).\n* **Lead Status Update:** If a `lead_id` is provided, the lead's status is updated to `\"lost\"` and its priority score is reset to `0` (`app/bounce/service.py:83-88`).\n* **Timeline Logging:** A timeline event (`TL.BOUNCE_DETECTED`) is recorded for the lead with the bounce details (`app/bounce/service.py:91-103`).\n* **Suppression:** `BounceService.is_suppressed(email)` checks if an email has a recorded `\"hard\"` or `\"invalid\"` bounce type to prevent future re-mailing (`app/bounce/service.py:116-132`). Note that **soft bounces are not suppressed**, allowing for retries (`app/bounce/service.py:119`).\n\n### Unverified\nWhile the `BounceService` methods are fully defined in `app/bounce/service.py`, integration calls from external modules (such as inbox reply-checkers or background worker scripts) were not fully visible in the limited search scope, though `check_replies.py` is referenced conceptually in module docstrings (`app/bounce/service.py:16`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How does lead enrichment derive information about a lead's company?",
+   "gold": [
+    "app/enrichment/engine.py"
+   ],
+   "gold_cited": true,
+   "citations": 6,
+   "valid": 6,
+   "grounded": 6,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 20225,
+   "output_tokens": 613,
+   "latency_ms": 36202.7,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Lead information is derived automatically from the lead's email domain through the enrichment engine (`app/enrichment/engine.py`) using domain parsing, keyword matching, and lightweight network/URL heuristics:\n\n1. **Domain Extraction**: \n   - The engine extracts and lowercases the domain from the lead's email address (e.g., `john@acme.com` \u2192 `acme.com`) `app/enrichment/engine.py:65-71`.\n   - Free email providers (such as `gmail.com`, `yahoo.com`, `outlook.com`, etc.) are filtered out and skipped `app/enrichment/engine.py:54-58, 158-161`.\n\n2. **Website Verification (`_check_website`)**: \n   - Performs an HTTP `HEAD` request to `https://{domain}` (with an `http://` fallback) to verify if the company has a reachable website `app/enrichment/engine.py:91-116`.\n\n3. **LinkedIn Company URL Slug (`_guess_linkedin_slug`)**: \n   - Generates a predicted LinkedIn company profile URL based on the company's base domain name (e.g., `https://linkedin.com/company/acme`) `app/enrichment/engine.py:84-89`.\n\n4. **Industry Classification (`_guess_industry`)**: \n   - Scans the domain name against a predefined keyword mapping dictionary (`_INDUSTRY_KEYWORDS`) covering sectors such as SaaS, Finance, Healthcare, E-commerce, Agency, Consulting, Education, Real Estate, Legal, and Logistics. If no keyword matches, it defaults to `\"Other\"` `app/enrichment/engine.py:41-52, 74-81`.\n\n5. **Company Size Inference (`_guess_company_size`)**: \n   - Heuristically estimates company size brackets (`\"1-50\"`, `\"50-500\"`, `\"500+\"`, or `\"Unknown\"`) based on TLDs (`.gov`, `.edu`, `.ac.`) and corporate identifiers/keywords (`inc`, `corp`, `ltd`, `labs`, `studio`, `io`, etc.) in the domain string `app/enrichment/engine.py:119-131`."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How is the sending domain's deliverability score computed?",
+   "gold": [
+    "app/deliverability/service.py"
+   ],
+   "gold_cited": true,
+   "citations": 13,
+   "valid": 13,
+   "grounded": 13,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 11762,
+   "output_tokens": 592,
+   "latency_ms": 67846.1,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "The sending domain's deliverability score is computed as a **0\u2013100 reputation score** by `DomainHealthService` (`app/deliverability/service.py:44`). \n\nThe score starts at a baseline of **100** and is adjusted based on specific metric signals (`app/deliverability/service.py:227-257`):\n\n### 1. Bounce Rate Penalties (Most Impactful)\n* **> 10%**: `-40` points `app/deliverability/service.py:234`\n* **> 5%**: `-25` points `app/deliverability/service.py:235`\n* **> 2%**: `-10` points `app/deliverability/service.py:236`\n* **> 1%**: `-3` points `app/deliverability/service.py:237`\n\n### 2. Open Rate Penalties (Spam Folder Risk Signal)\n* **< 5%**: `-20` points `app/deliverability/service.py:241`\n* **< 10%**: `-10` points `app/deliverability/service.py:242`\n* **< 15%**: `-5` points `app/deliverability/service.py:243`\n\n### 3. Spam Rate Penalties (Inferred from bounce patterns as `bounce_rate * 0.1`)\n* **> 0.3%**: `-15` points `app/deliverability/service.py:251`\n* **> 0.1%**: `-5` points `app/deliverability/service.py:252`\n\n### 4. Reply Rate Bonuses (Positive Engagement Signal)\n* **> 10%**: `+5` points (capped at 100 max) `app/deliverability/service.py:246`\n* **> 5%**: `+2` points (capped at 100 max) `app/deliverability/service.py:247`\n\nFinally, the resulting score is clamped between **0 and 100** (`app/deliverability\n/service.py:257`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are leads assigned to A/B test variants?",
+   "gold": [
+    "app/experiments/service.py"
+   ],
+   "gold_cited": true,
+   "citations": 7,
+   "valid": 7,
+   "grounded": 7,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 29373,
+   "output_tokens": 497,
+   "latency_ms": 17048.7,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "find_references",
+    "search_code"
+   ],
+   "answer": "Leads are assigned to A/B test variants **deterministically using a weighted hash of the experiment ID and the lead's email address** via `ExperimentService.allocate_variant()` (`app/experiments/service.py:92-132`).\n\n### How the Assignment Works:\n\n1. **Deterministic Hashing:** \n   The service combines the `experiment_id` and the `lead_email` into a seed string (`\"{experiment_id}:{lead_email}\"`), which is then hashed using **MD5** (`app/experiments/service.py:119-120`).\n   ```python\n   seed   = f\"{experiment_id}:{lead_email}\".encode()\n   digest = int(hashlib.md5(seed).hexdigest(), 16)\n   ```\n   Because it is based purely on the lead's email and the experiment ID, the same lead will always be assigned the exact same variant for a given experiment without requiring a per-lead database lookup or tracking table (`app/experiments/service.py:31-33`).\n\n2. **Weighted Selection (Bucketing):**\n   - The variants belonging to the experiment are sorted by ID (`app/experiments/service.py:114`).\n   - The total weight across all active variants is computed (`app/experiments/service.py:122`).\n   - A bucket value is calculated using modulo arithmetic (`digest % total_weight`) (`app/experiments/service.py:123`).\n   - Iterating through the variants and accumulating their weights, the first variant whose cumulative weight threshold exceeds the bucket value is selected (`app/experiments/service.py:125-131`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "Where are the main database tables defined?",
+   "gold": [
+    "app/database/models.py",
+    "app/database/new_models.py",
+    "app/database/workspace_models.py"
+   ],
+   "gold_cited": true,
+   "citations": 4,
+   "valid": 4,
+   "grounded": 4,
+   "steps": 1,
+   "llm_calls": 2,
+   "input_tokens": 4953,
+   "output_tokens": 322,
+   "latency_ms": 19098.2,
+   "tools": [
+    "search_code"
+   ],
+   "answer": "The main database models and tables are defined across three files in the `app/database/` directory:\n\n1. **`app/database/models.py`** \u2014 Defines core models such as Leads, Campaigns, Emails, Sequences, and Logs `app/database/models.py:1-158`.\n2. **`app/database/new_models.py`** \u2014 Defines v2/feature models such as Roles, Users, Experiments, Variants, and PersonalizationCache `app/database/new_models.py:1-426`.\n3. **`app/database/workspace_models.py`** \u2014 Defines workspace and automation log models (`workspaces`, `workspace_settings`, `automation_logs`) `app/database/workspace_models.py:1-27`.\n\nAll of these models are registered and initialized together when `init_db(app)` is called in `app/database/db.py`:\n```python\n        from app.database import models      # noqa: F401 \u2014 registers existing ORM models\n        from app.database import new_models         # noqa: F401 \u2014 registers v2 feature models\n        from app.database import workspace_models    # noqa: F401 \u2014 registers v4.1 workspace models\n        db.create_all()\n```\n`app/database/db.py:35-41`"
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are emails actually sent over SMTP?",
+   "gold": [
+    "app/email/mailer.py"
+   ],
+   "gold_cited": true,
+   "citations": 7,
+   "valid": 7,
+   "grounded": 7,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 33280,
+   "output_tokens": 680,
+   "latency_ms": 32813.9,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Emails are sent over SMTP in FounderOS using Python's built-in `smtplib` and `email` packages located in `app/email/mailer.py`.\n\n### 1. Configuration Loading\nCredentials and connection parameters (host, port, username, password, from_address) are loaded dynamically from the Flask application configuration (`config/config.json`) `app/email/mailer.py:32-58`.\n\n### 2. Message Construction (`MIMEMultipart`)\nMessages are constructed as multipart MIME messages containing both:\n* A **plain-text** fallback part `app/email/mailer.py:195`.\n* An **HTML** part generated from plain text with paragraph tags (`<p>`, `<br>`), along with embedded one-click reply buttons and an optional 1x1 tracking pixel `app/email/mailer.py:162-207`.\n\n### 3. SMTP Transport Flow\nInside `send_email()`, the connection is established with timeouts, retries, and explicit TLS encryption (`app/email/mailer.py:214-292`):\n1. **Connect**: Opens an `smtplib.SMTP(host, port, timeout=10)` connection.\n2. **EHLO**: Sends the initial greeting (`server.ehlo()`).\n3. **StartTLS**: Upgrades the connection to secure transport (`server.starttls()`) and re-issues `server.ehlo()`.\n4. **Authenticate**: Logs in using `server.login(username, password)`.\n5. **Send**: Transmits the email via `server.sendmail(from_address, to_email, msg.as_string())`.\n\n### 4. Error Handling and Retries\n* **Retries**: Up to `MAX_RETRIES = 2` additional attempts (3\n total tries) are made with a `RETRY_DELAY_SECONDS = 2` delay between failures for connection or timeout errors (`app/email/mailer.py:23-25`, `257-292`).\n* **Authentication Failures**: `smtplib.SMTPAuthenticationError` immediately stops retrying (`app/email/mailer.py:278-283`).\n* **Logging**: All successes and failures are logged to the database via `log_action()` (`app/email/mailer.py:270-275`, `298-303`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are workspaces created and how does a user switch between them?",
+   "error": "gemini call failed: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '",
+   "latency_ms": 78654.78240000084
+  },
+  {
+   "dataset": "founderos",
+   "q": "How is email open tracking implemented?",
+   "gold": [
+    "app/tracking/routes.py"
+   ],
+   "gold_cited": true,
+   "citations": 7,
+   "valid": 7,
+   "grounded": 7,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 25454,
+   "output_tokens": 696,
+   "latency_ms": 165721.4,
+   "tools": [
+    "grep",
+    "list_dir",
+    "read_file",
+    "grep",
+    "read_file"
+   ],
+   "answer": "Email open tracking in FounderOS is implemented using a **tracking pixel** (transparent 1\u00d71 GIF) injected into HTML outbound emails `app/email/mailer.py:139-159`. \n\nHere is how the end-to-end mechanism works:\n\n1. **Pixel Insertion (`mailer.py`)**:\n   When an email is constructed for a lead, a hidden HTML image tag (`<img src=\"...\">`) is appended to the body `app/email/mailer.py:139-159`. The `src` URL points to the application's tracking endpoint, embedding the lead's primary key (`lead_id`):\n   ```html\n   <img src=\"https://yourapp.com/track/open/<lead_id>\" width=\"1\" height=\"1\" style=\"display:none;border:0;width:1px;height:1px;\" alt=\"\" />\n   ```\n\n2. **Tracking Endpoint (`tracking/routes.py`)**:\n   When the recipient opens the email and their email client loads remote images, a `GET` request is made to `/track/open/<lead_id>` `app/tracking/routes.py:49-63`.\n\n3. **Database Recording (`_record_open`)**:\n   - The route calls `_record_open(lead_id)` which looks up the lead `app/tracking/routes.py:73`.\n   - **Idempotency**: If `lead.opened` is already `True`, it skips database updates so duplicate loads don't repeatedly overwrite the timestamp `app/tracking/routes.py:78-80`.\n   - Otherwise, it sets `lead.opened = True`, records `lead.opened_at = datetime.now(timezone.utc)`, commits the transaction, and logs the action `app/tracking/routes.py:82-94`.\n   - **Fail-Safe**: Any database errors are caught and rolled back, ensuring the endpoint *never* raises or returns an error page to the email client (which would cause a broken image icon to display in the email) `app/tracking/routes.py:96-103`.\n\n4. **Pixel Response (`_pixel_response`)**:\n   The endpoint returns a universally supported 43-byte minimal 1\u00d71 transparent GIF (`_PIXEL_GIF`) with cache-prevention headers (`Cache-Control: no-cache, no-store, must-revalidate`) so that future opens are not suppressed by email client caching `app/tracking/routes.py:33-46, 105-111`."
+  },
+  {
+   "dataset": "founderos",
+   "q": "Which API endpoint lists campaigns and what statistics does it return?",
+   "gold": [
+    "app/api/campaign_routes.py"
+   ],
+   "gold_cited": true,
+   "citations": 3,
+   "valid": 3,
+   "grounded": 3,
+   "steps": 1,
+   "llm_calls": 2,
+   "input_tokens": 5071,
+   "output_tokens": 375,
+   "latency_ms": 16339.6,
+   "tools": [
+    "search_code"
+   ],
+   "answer": "The API endpoint that lists campaigns is **`GET /api/campaigns`** (registered under the `campaigns_api` blueprint with `url_prefix=\"/api/campaigns\"`) `app/api/campaign_routes.py:17-49`. \n\nAdditionally, workspace-scoped campaign stats can be retrieved via **`GET /api/workspaces/<workspace_id>/campaigns`** `app/workspace/routes.py:177-185`.\n\n### Statistics Returned\n\nThe `GET /api/campaigns` endpoint returns a JSON object containing a list of campaigns (`\"campaigns\"`), where each campaign object includes the following fields and statistics `app/api/campaign_routes.py:49-84`:\n\n- **`name`**: Campaign name (string)\n\n- **`total`**: Total number of leads in the campaign (integer)\n- **`replied`**: Number of leads with status `\"replied\"` (integer)\n- **`won`**: Number of leads with status `\"won\"` (integer)\n- **`opened`**: Number of leads that have been opened (integer)\n- **`rate`**: Reply rate percentage calculated as `(replied / total) * 100` rounded to 1 decimal place (float)\n- **`paused`**: Boolean flag indicating if the campaign is paused (boolean)\n- **`archived`**: Boolean flag indicating if the campaign is archived (boolean)\n- **`status`**: Current status string (`\"active\"`, `\"paused\"`, or `\"archived\"`)\n- **`workspace_id`**: Workspace ID associated with the campaign (integer)"
+  },
+  {
+   "dataset": "founderos",
+   "q": "How do users log in and how are passwords checked?",
+   "gold": [
+    "app/auth/service.py",
+    "app/auth/routes.py"
+   ],
+   "gold_cited": true,
+   "citations": 7,
+   "valid": 7,
+   "grounded": 7,
+   "steps": 2,
+   "llm_calls": 3,
+   "input_tokens": 13144,
+   "output_tokens": 480,
+   "latency_ms": 25182.0,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Users log in via an HTTP POST request to the authentication endpoint, and passwords are verified securely using **bcrypt** hashing.\n\n### 1. How Users Log In\n- **Endpoint:** Users submit a JSON payload containing an `email` and `password` to `POST /api/auth/login` (`app/auth/routes.py:45-77`).\n- **Authentication Service:** `AuthService.login(email, password)` retrieves the user from the database by email, checks if the account is active, and verifies the password (`app/auth/service.py:149-183`).\n- **Session & Token Issuance:** Upon successful authentication, a signed JWT (JSON Web Token) using HS256 and the Flask app secret key is generated with a 24-hour expiration (`app/auth/service.py:169-181`). \n- **Response & Cookies:** The server returns the JWT token and user details in the JSON response and sets an `auth_token` cookie configured as `HttpOnly` and `SameSite=Lax` (`app/auth/routes.py:70-76`).\n\n### 2. How Passwords Are Checked\n- **Hashing on Registration:** When users are created, `User.set_password(plain)` hashes the plaintext password using `bcrypt.hashpw` with a generated salt (`app/database/new_models.py:62-64`). Passwords are never stored in plaintext (`app/database/new_models.py:48`).\n- **Verification on Login:** During login, `User.check_password(plain)` uses `bcrypt.checkpw` to securely compare the submitted plaintext password against the stored `password_hash` (`app/database/new_models.py:66-71`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How are outgoing webhooks delivered to external URLs?",
+   "gold": [
+    "app/webhooks/webhooks.py",
+    "app/webhooks/routes.py"
+   ],
+   "gold_cited": true,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 27746,
+   "output_tokens": 806,
+   "latency_ms": 103448.7,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "In FounderOS, outgoing webhooks are handled asynchronously via a dedicated background service (`app/webhooks/webhooks.py`). \n\nHere is how delivery works end-to-end:\n\n### 1. Asynchronous Dispatch\n- **Non-blocking:** Events are triggered via `dispatch_event(event_type, payload)` (`app/webhooks/webhooks.py:40-44`). This spawns a daemon thread running within the Flask application context so that the caller thread is never blocked (`app/webhooks/webhooks.py:60-64`).\n- **Target Filtering:** The service queries active `Webhook` records from the database and filters them to find those subscribing to the given `event_type` (`app/webhooks/webhooks.py:73-77`).\n\n### 2. Payload & Security Signing\n- **Payload Structure:** Each webhook request sends a JSON body containing (`app/webhooks/webhooks.py:85-90`):\n  ```json\n  {\n    \"event\": \"event_type\",\n    \"timestamp\": \"ISO-8601 string\",\n    \"data\": { ... }\n  }\n  ```\n- **HMAC-SHA256 Signing:** Every payload is signed using the webhook's unique secret key (`app/webhooks/webhooks.py:93`), and sent via request headers (`app/webhooks/webhooks.py:121-126`):\n  - `Content-Type`: `application/json`\n  - `X-FounderOS-Signature`: `sha256=<hmac_hex_digest>`\n  - `X-FounderOS-Event`: `<event_type>`\n  - `User-Agent`: `FounderOS-Webhook/1.0`\n\n### 3. HTTP Request & Delivery Logging\n- **HTTP POST:** Deliveries are executed via standard `urllib.request.urlopen` calls with a configured 10-second request timeout (`app/webhooks/webhooks.py:37, 117-128`).\n- **Database Tracking:** Every dispatch creates a `WebhookDelivery` record to track status (`pending`, `delivered`, `retrying`, `failed`), attempt counts, response status codes, and error messages (`app/webhooks/webhooks.py:94-102`).\n\n### 4. Retry Logic & Backoff\n- **Max Attempts & Delays:** If a delivery fails or returns a non-2xx status code, it retries up to `MAX_ATTEMPTS = 3` times (`app/webhooks/webhooks.py:35, 113`).\n- **Backoff Schedule:** Delays between retry attempts follow a backoff schedule of `[10, 60, 300]` seconds (`app/webhooks/webhooks.py:36, 158-166`). If all attempts fail, the delivery status is marked as `failed` (`app/webhooks/webhooks.py:167-173`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How is an email personalised for each lead?",
+   "gold": [
+    "app/personalization/service.py"
+   ],
+   "gold_cited": false,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 41732,
+   "output_tokens": 807,
+   "latency_ms": 157618.3,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file",
+    "search_code"
+   ],
+   "answer": "Based on the codebase, emails are personalised for each lead using a built-in Python generator or file-based campaign templates (`app/ai/email_generator.py:138-197`, `app/ai/campaign_templates.py:86-121`). \n\nThe customisation process works as follows:\n\n1. **Lead Attributes Extraction**: The system extracts the lead's `name`, `company`, and `campaign_name` from the lead object (`app/ai/email_generator.py:163-165`). If a name is missing, it falls back to `\"there\"` (`app/ai/email_generator.py:163`).\n2. **Campaign Template Rendering (Priority)**: If a non-default `campaign_name` is set on the lead, FounderOS looks for a campaign-specific file (e.g. `{campaign}_intro.txt` or `{campaign}_followup1.txt`), falling back to `default_{type}.txt` (`app/ai/campaign_templates.py:51-83`). It then substitutes placeholders such as `{name}`, `{company}`, `{company_context}`, `{opener}`, and `{cta}` using safe string replacement (`app/ai/campaign_templates.py:86-121, 155-169`).\n3. **Built-in Python Generation (Fallback)**: If no matching campaign template file is found, it uses procedural Python logic:\n   - **Subject Line**: Personalised with the lead's name (e.g. `\"Hi {name} \u2014 quick idea\"` for intros `app/ai/email_generator.py:182`, or stage-specific subjects for follow-ups `app/ai/email_generator.py:260-264`).\n   - **Openers & Context**: If a `company` is present, it randomly selects an opener referencing the company (e.g. `\"I came across your work at {company}\u2026\"` `app/ai/email_generator.py:27-32`) and injects the company name into the body text (`app/ai/email_generator.py:184-189`). If no company is provided, it selects a generic opener (`app/ai/email_generator.py:34-39, 192-196`).\n   - **Closing**: Combines the greeting (`\"Hi {name},\"`), chosen opener, context, and a randomly picked call-to-action (`cta`) with a standard sign-off (`app/ai/email_generator.py:198-201`).\n\n### Unverified\n- The exact contents and existence of individual `.txt` template files under `templates/emails/` were not inspected via file reads, though the loading and rendering logic for them was verified."
+  },
+  {
+   "dataset": "founderos",
+   "q": "How is the activity timeline for a lead assembled?",
+   "gold": [
+    "app/timeline/service.py"
+   ],
+   "gold_cited": true,
+   "citations": 14,
+   "valid": 14,
+   "grounded": 13,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 23315,
+   "output_tokens": 820,
+   "latency_ms": 82465.3,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "search_code"
+   ],
+   "answer": "The activity timeline for a lead in FounderOS is assembled as an **append-only event stream** (`TimelineEvent`) stored in the database and queried dynamically per lead (`app/database/new_models.py:86-134`). \n\nHere is how it is structured, recorded, and retrieved:\n\n### 1. Data Model (`TimelineEvent`)\nEach timeline entry is represented by a database record (`app/database/new_models.py:86-134`) containing:\n- `lead_id`: Foreign key linking the event to a specific lead (with cascade deletion and an\n index on `lead_id` and `created_at`) `app/database/new_models.py:88-92`.\n- `event_type`: A category string (e.g., `email_sent`, `reply_received`, `status_changed`, `note_added`) `app/database/new_models.py:31-42`.\n- `title`: Short human-readable description of the event `app/database/new_models.py:97`.\n- `detail`: Optional longer text such as subject lines, reply classifications, or note contents `app/database/new_models.py:98`.\n- `meta_json`: Optional JSON-serialized extra metadata dictionary `app/database/new_models.py:108-109`.\n- `created_at`: Timestamp defaulted to UTC `app/database/new_models.py:100-101`.\n\n### 2. Recording Events (`record_event`)\nThroughout the lead lifecycle, system actions call `record_event()` (from `app/timeline/service.py`) or `TimelineEvent.record()` to write immutable events to the stream `app/timeline/service.py:77-123`:\n```python\nfrom app.timeline.service import record_event, TL\n\nrecord_event(lead.id, TL.EMAIL_SENT, \"Intro email sent\", detail=f\"Subject: {subject}\")\n```\nSupported event types (`TL` constants) include lead imports, emails sent/opened, follow-ups, replies received and classified, meetings booked, status changes, bounces, enrichment completion, A/B testing variants assigned, and manual notes added `app/timeline/service.py:29-42`.\n\n### 3. Retrieval & API (`get_timeline`)\nWhen viewing a lead's activity timeline or client profile, events are retrieved via `get_timeline(lead_id, limit, offset)` `app/timeline/service.py:126-154`:\n- Queries `TimelineEvent` filtered by `lead_id`.\n- Orders results **newest first** (`TimelineEvent.created_at.desc()`) `app/timeline/service.py:146`.\n- Supports pagination (default limit of 50, maximum 200) `app/timeline/service.py:142`.\n- Exposed via REST API endpoints (`GET /api/timeline/<lead_id>`) and rendered directly into the dashboard/client profile templates (`app/timeline/routes.py:25-58`, `app/clients/templates/clients/profile.html:298-335`)."
+  },
+  {
+   "dataset": "founderos",
+   "q": "Where are automation runs logged?",
+   "gold": [
+    "app/logging_system/automation_log.py",
+    "app/logging_system/logger.py"
+   ],
+   "gold_cited": true,
+   "citations": 4,
+   "valid": 4,
+   "grounded": 4,
+   "steps": 2,
+   "llm_calls": 3,
+   "input_tokens": 11222,
+   "output_tokens": 299,
+   "latency_ms": 33585.5,
+   "tools": [
+    "search_code",
+    "search_code"
+   ],
+   "answer": "Automation runs and events are logged in two main places:\n\n1. **Database (`automation_logs` table / `AutomationLog` model)**\n   - Structured workspace-scoped logs (`workspace_id`, `event_type`, `lead_id`, `campaign`, `event_data`, `status`, `message`) record automated actions such as `email_sent`, `reply_received`, `reply_classified`, `bounce_detected`, `scheduler_run`, and more app/campaign events app/database/workspace_models.py:170-209.\n   - These logs can be retrieved via the API endpoint `GET /api/workspaces/<id>/logs` app/workspace/routes.py:190-235, and viewed in the dashboard via the template rendered at `/logs` app/dashboard/routes.py:197-199.\n\n2. **File System (`logs/` directory)**\n   - General application and root logger messages are stored in rotating log files (e.g., `logs/founderos-YYYY-MM-DD.log`) via Python's standard `logging` and `RotatingFileHandler` app/logging_system/logger.py:12-48."
+  },
+  {
+   "dataset": "ky",
+   "q": "How does ky read the Retry-After or rate-limit headers to decide how long to wait?",
+   "gold": [
+    "source/core/retry-timing.ts"
+   ],
+   "gold_cited": true,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 29494,
+   "output_tokens": 1012,
+   "latency_ms": 152783.1,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Ky reads retry and rate-limit headers in a prioritized order via `getRetryTimingHeader()` and parses them into a millisecond delay via `calculateRetryTimingDelay()` (`source/core/retry-timing.ts:25-173`).\n\n### 1. Header Priority & Fallback Order\nKy checks response headers in the following exact order (`source/core/retry-timing.ts:25-46`):\n1. **`Retry-After`** (Authoritative; interpreted as delay seconds or HTTP-date)\n2. **`RateLimit-Reset`** (Fallback rate-limit header; allows Unix timestamps)\n3. **`X-RateLimit-Retry-After`** (Symfony-style rate-limit retry-after header; delay seconds)\n4. **`X-RateLimit-Reset`** (GitHub-style rate-limit reset header; allows Unix timestamps)\n5. **`X-Rate-Limit-Reset`** (Twitter-style rate-limit reset header; allows Unix timestamps)\n\n*(Note: Retry timing headers are only considered if the response status code is included in `retry.afterStatusCodes`, which defaults to rate-limiting / retry status codes like `413`, `429`, `503`, etc. `413 Payload Too Large` requires a retry timing header to be retried by default.)*\n\n---\n\n### 2. Parsing Numeric Values vs. Dates\nDepending on the header, Ky determines whether a numeric value should be treated as a delay in seconds or an absolute Unix timestamp (`source/core/retry-timing.ts:151-173`):\n\n* **`Retry-After` & `X-RateLimit-Retry-After`** (`allowTimestamp: false`):\n  - If numeric: Interpreted purely as **delay seconds**, multiplied by 1000 to get milliseconds (`source/core/retry-timing.ts:152-153`).\n  - If a string matching HTTP-date formats (`IMF-fixdate`, `obs-date` RFC 850, or `asctime`): Parsed into a UTC timestamp, and the delay is calculated as `targetTimestamp - Date.now()` (`source/core/retry-timing.ts:88-149, 166-172`).\n\n* **`RateLimit-Reset`, `X-RateLimit-Reset`, & `X-Rate-Limit-Reset`** (`allowTimestamp: true`):\n  - If numeric: Ky checks whether the number is `>= timestampThresholdSeconds` (`1,000,000,000`, corresponding to Sep 09, 2001) (`source/core/retry-timing.ts:1-2, 156-161`). \n    - Numbers **below** `1,000,000,000` are treated as **delay seconds**.\n    - Numbers **at or above** `1,000,000,000` are treated as **Unix timestamps** (in seconds), and the delay is calculated by subtracting `Date.now()` (`source/core/retry-timing.ts:158-161`).\n  - If an HTTP-date string: Parsed the same way as `Retry-After` (`source/core/retry-timing.ts:166-172`).\n\n---\n\n### 3. Final Delay Calculation\n* The resulting delay is clamped to be non-negative (`Math.max(0, delay)`) (`source/core/retry-timing.ts:163, 172`).\n* Jitter is **disabled** when the server provides an explicit retry timing header (`source/core/Ky.ts:747-748`).\n* The final wait time is capped by `retry.maxRetryAfter`: `Math.min(retry.maxRetryAfter, after)` (`source/core/Ky.ts:751`)."
+  },
+  {
+   "dataset": "ky",
+   "q": "How is the delay before a retry computed, including jitter and the backoff limit?",
+   "gold": [
+    "source/core/Ky.ts"
+   ],
+   "gold_cited": true,
+   "citations": 10,
+   "valid": 10,
+   "grounded": 10,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 48588,
+   "output_tokens": 680,
+   "latency_ms": 143050.5,
+   "tools": [
+    "search_code",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "The delay before a retry in Ky is computed in the `#calculateDelay` method (`source/core/Ky.ts:665-686`) using the configured `delay` function, jitter rules, and backoff limit. \n\nHere is the exact computation sequence:\n\n1. **Base Delay Function (`retry.delay`)**:\n   - Ky calls `retry.delay(this.#retryCount + 1)` where `attemptCount` starts at `1` (`source/core/Ky.ts:666`).\n   - By default, the delay is calculated as:  \n     `0.3 * (2 ** (attemptCount - 1\n)) * 1000` milliseconds (`source/types/retry.ts:80`).\n   - If the returned value is not a valid non-negative number, a `TypeError` is thrown (`source/core/Ky.ts:669-672`).\n\n2. **Jitter Application (`retry.jitter`)**:\n   - If `retry.jitter` is set to `true` (full jitter), the delay is randomized between `0` and the computed base delay via `Math.random() * retryDelay` (`source/core/Ky.ts:675-676`).\n   - If `retry.jitter` is a function, it passes the base delay to the custom function (`retry.jitter(retryDelay)`). If the custom function returns an invalid or negative number, it falls back to the original base delay (`source/core/Ky.ts:677-683`).\n   - **Note**: Jitter is skipped if the server provides an explicit retry timing header (e.g., `Retry-After`) for responses that match `afterStatusCodes` (`source/core/Ky.ts:738-743`, `source/types/retry.ts:132`).\n\n3. **Backoff Limit (`retry.backoffLimit`)**:\n   - Finally, the delay is capped by the backoff limit using `Math.min(retry.backoffLimit, jitteredDelay)` (`source/core/Ky.ts:685`). By default, `backoffLimit` is `Infinity` (`source/types/retry.ts:73`). \n\n*(Unverified: Exact details on how custom user-defined `shouldRetry` interactions modify specific server header fallbacks beyond what is detailed in the code snippets above.)*"
+  },
+  {
+   "dataset": "ky",
+   "q": "Which status codes and HTTP methods are retried by default?",
+   "gold": [
+    "source/utils/normalize.ts"
+   ],
+   "gold_cited": true,
+   "citations": 6,
+   "valid": 6,
+   "grounded": 6,
+   "steps": 2,
+   "llm_calls": 3,
+   "input_tokens": 11704,
+   "output_tokens": 414,
+   "latency_ms": 24700.7,
+   "tools": [
+    "search_code",
+    "search_code"
+   ],
+   "answer": "By default, Ky retries requests based on specific HTTP methods, status codes, and network errors.\n\n### 1. HTTP Methods\nThe default retriable HTTP methods are:\n* `'get'`\n* `'put'`\n* `'head'`\n* `'delete'`\n* `'options'`\n* `'trace'`\n* `'query'`\n\n*(Source: `source/utils/normalize.ts:17`)*\n\n### 2. HTTP Status Codes\nThe default retriable HTTP status codes are:\n* **`408`** (Request Timeout)\n* **`413`** (Payload Too Large) \u2014 *Note: `413` is only retried when the response includes a retry timing header, unless overridden by `shouldRetry`.*\n* **`429`** (Too Many Requests)\n* **`500`** (Internal Server Error)\n* **`502`** (Bad Gateway)\n* **`503`** (Service Unavailable)\n* **`504`** (Gateway Timeout)\n\n*(Source: `source/utils/normalize.ts:19`, `source/types/retry.ts:43-52`)*\n\n### 3. Other Defaults\n* **Network Errors:** Network-level errors (such as DNS failures, connection refused, or being offline) are also automatically retried for retriable methods (`source/types/options.ts:173`).\n* **Timeouts:** Timeout errors are **not** retried by default unless `retry.retryOnTimeout` is explicitly set to `true` (`source/types/retry.ts:125`, `source/utils/normalize.ts:34`)."
+  },
+  {
+   "dataset": "ky",
+   "q": "Where is the per-request timeout implemented?",
+   "gold": [
+    "source/utils/timeout.ts",
+    "source/core/Ky.ts"
+   ],
+   "gold_cited": true,
+   "citations": 2,
+   "valid": 2,
+   "grounded": 2,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 27252,
+   "output_tokens": 309,
+   "latency_ms": 205681.8,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file",
+    "search_code",
+    "grep"
+   ],
+   "answer": "The per-request timeout is implemented in two main places:\n\n1. **`source/utils/timeout.ts`**: Provides the core helper function `timeout()` which wraps a `fetch` call and an `AbortController` abort signal using `setTimeout()` to reject with a `TimeoutError` if the fetch does not complete within the specified duration `options.timeout` source/utils/timeout.ts:11-46.\n2. **`source/core/Ky.ts`**: Coordinates the effective timeout logic through methods like `#getEffectiveTimeout()` and `#getErrorDataTimeout()`, handling interaction with `totalTimeout` budgets, reading response bodies, and invoking the timeout wrapper during execution source/core/Ky.ts:855-877, 1238-1244."
+  },
+  {
+   "dataset": "ky",
+   "q": "What error is thrown when the server responds with a non-2xx status?",
+   "gold": [
+    "source/errors/HTTPError.ts"
+   ],
+   "gold_cited": true,
+   "citations": 4,
+   "valid": 4,
+   "grounded": 4,
+   "steps": 1,
+   "llm_calls": 2,
+   "input_tokens": 4999,
+   "output_tokens": 181,
+   "latency_ms": 17119.2,
+   "tools": [
+    "search_code"
+   ],
+   "answer": "When the server responds with a non-2xx status code (and `throwHttpErrors` is enabled), Ky throws an **`HTTPError`** (an instance of the `HTTPError` class) `source/errors/HTTPError.ts:6-7`.\n\nKey details about `HTTPError`:\n- **Properties**: It includes `response`, `request`, `options`, and a pre-parsed `data` property containing the response body `source/errors/HTTPError.ts:6-12`.\n- **Type Guard**: You can check for it using `isHTTPError(error)` or `error instanceof HTTPError` `source/utils/type-guards.ts:41-61`, `source/types/retry.ts:153`."
+  },
+  {
+   "dataset": "ky",
+   "q": "How are default options and per-request options merged, including headers?",
+   "error": "gemini call failed: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '",
+   "latency_ms": 71561.10700000136
+  },
+  {
+   "dataset": "ky",
+   "q": "How does ky tell whether a failure was a network error?",
+   "gold": [
+    "source/utils/is-network-error.ts"
+   ],
+   "gold_cited": true,
+   "citations": 11,
+   "valid": 11,
+   "grounded": 11,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 10321,
+   "output_tokens": 599,
+   "latency_ms": 173825.5,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "Ky detects network errors using runtime-specific heuristics implemented in `source/utils/is-network-error.ts` (inlined from `is-network-error`) source/utils/is-network-error.ts:1-46. \n\nSpecifically, Ky checks whether the caught error meets the following conditions:\n\n1. **Error Type & Structure:** It must be an `Error` (specifically a `TypeError`, which browsers and runtimes throw when `fetch()` fails at the network level) with a string message source/utils/is-network-error.ts:15-19.\n2. **Runtime-Specific Message & Stack Heuristics:**\n   - **Safari 17+:** Matches messages starting with `'Load failed'` (or `'Load failed (...)'`), provided the `stack` property is `undefined` (unless captured by Sentry) source/utils/is-network-error.ts:27-32.\n   - **Safari 16:** Matches `'The Internet connection appears to be offline.'` source/utils/is-network-error.ts:7.\n   - **Chrome / Chromium:** Matches `'network error'`, `'Failed to fetch'`, or `'Failed to fetch (...)'` source/utils/is-network-error.ts:5, 39-42\n.\n   - **Firefox:** Matches `'NetworkError when attempting to fetch resource.'` source/utils/is-network-error.ts:6.\n   - **Node.js (Undici):** Matches `'fetch failed'` or `'terminated'` source/utils/is-network-error.ts:9-10.\n   - **Deno:** Matches messages starting with `'error sending request for url'` source/utils/is-network-error.ts:34-36.\n   - **Bun (WebKit):** Matches `' A network error occurred.'` (with a leading space) source/utils/is-network-error.ts:11.\n   - **Cloudflare Workers / Other Environments:** Matches `'Network connection lost'` or `'Network request failed'` source/utils/is-network-error.ts:8, 12.\n\nWhen a raw error matches these heuristics, Ky wraps it in a `NetworkError` instance (unless it occurred while reading the response body after a successful connection) source/errors/NetworkError.ts:4-13."
+  },
+  {
+   "dataset": "ky",
+   "q": "When are the beforeRequest hooks called and what can they return?",
+   "gold": [
+    "source/core/Ky.ts",
+    "source/types/hooks.ts"
+   ],
+   "gold_cited": true,
+   "citations": 7,
+   "valid": 7,
+   "grounded": 7,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 26847,
+   "output_tokens": 608,
+   "latency_ms": 66440.4,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file",
+    "search_code"
+   ],
+   "answer": "When `beforeRequest` hooks are called and what they can return is defined as follows:\n\n### When they are called\n* **Timing:** They are called right before an HTTP request is sent (`source/core/Ky.ts:1041-1063`, `source/types/hooks.ts:145`). \n* **Retry behavior:** They run once before retry handling begins, so the `retryCount` passed in their state object is always `0` (`source/types/hooks.ts:36-40`).\n* **Execution order:** They execute sequentially for each hook registered in `hooks.beforeRequest`. If a hook returns a new `Request`, any remaining `beforeRequest` hooks will run using that updated request (`source/core/Ky.ts:1042-1057`, `source/types/hooks.ts:149`). If a hook returns a `Response`, the HTTP request is bypassed entirely and the remaining `beforeRequest` hooks are skipped (`source/core/Ky.ts:1058-1061`, `source/types/hooks.ts:149`).\n\n---\n\n### What they can return\nA `beforeRequest` hook can return (synchronously or asynchronously via a `Promise`):\n1. **`void` (or `undefined`):** Makes no changes to the outgoing request flow (allowing mutations made in place on properties like `request.headers` or `request` to take effect) `source/types/hooks.ts:42`.\n2. **A [`Request`](https://developer.mozilla.org/en-US/docs/Web/API/Request) object:** Replaces the outgoing request (e.g., changing the URL or request parameters) `source/types/hooks.ts:149`.\n3. **A [`Response`](https://developer.mozilla.org/en-US/docs/Web/API/Response) object:** Completely avoids making an HTTP request (useful for mocking responses or checking an internal cache) and skips any remaining `beforeRequest` hooks `source/types/hooks.ts:149`."
+  },
+  {
+   "dataset": "ky",
+   "q": "How is a maximum response body size enforced?",
+   "gold": [
+    "source/core/Ky.ts",
+    "source/errors/ResponseSizeError.ts",
+    "source/utils/body.ts"
+   ],
+   "gold_cited": true,
+   "citations": 10,
+   "valid": 9,
+   "grounded": 9,
+   "steps": 5,
+   "llm_calls": 6,
+   "input_tokens": 34534,
+   "output_tokens": 652,
+   "latency_ms": 27498.7,
+   "tools": [
+    "grep",
+    "search_code",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "In Ky, a maximum response body size is enforced via the `maxResponseSize` option using a `TransformStream` that monitors chunks as they are read from the response stream `source/utils/body.ts:176-198`.\n\nHere is how the enforcement mechanism works step by step:\n\n1. **Option Validation & Initialization**:\n   - `maxResponseSize` defaults to `Number.POSITIVE_INFINITY` if not specified `source/core/Ky.ts:464`.\n   - It must be a non-negative safe integer or `Infinity` (validated during request creation) `test-d/response-size.ts:25`.\n\n2. **Stream Wrapping (`limitResponseSize`)**:\n   - Before returning or processing a response, Ky passes the response body through `limitResponseSize` `source/utils/body.ts:176-198` (unless the response has a null-body status like `204` or `205`, already used/locked bodies, or `maxResponseSize` is `Infinity`) `source/utils/body.ts:167-180`.\n   - It wraps the response's `ReadableStream` using a `TransformStream<Uint8Array, Uint8Array>` `source/utils/body.ts:185`.\n\n3. **Byte Counting & Error Throwing**:\n   - As chunks flow through the transform stream, `transferredBytes` accumulates the `byteLength` of each chunk (`source/utils/body.ts:186-187`).\n   - If `transferredBytes` exceeds `maxResponseSize`, Ky instantiates and throws a `ResponseSizeError` (`source/utils/body.ts:188-191`, `source/errors/ResponseSizeError.ts:4-30`).\n   - This counts bytes **after decompression** and independently of `Content-Length` (`readme.md:447`).\n\n4. **Error Handling & Restoration**:\n   - Because some runtimes (such as Chromium) replace stream errors with generic `TypeError` exceptions during native body methods (like `.json()`, `.text()`, etc.), Ky overrides response body methods via `copyResponseMetadata` to intercept and restore the original `ResponseSizeError` `source/utils/body.ts:112-137`."
+  },
+  {
+   "dataset": "ky",
+   "q": "How is download progress reported while the body streams?",
+   "gold": [
+    "source/utils/body.ts"
+   ],
+   "gold_cited": true,
+   "citations": 9,
+   "valid": 9,
+   "grounded": 9,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 14665,
+   "output_tokens": 568,
+   "latency_ms": 25032.7,
+   "tools": [
+    "search_code",
+    "search_code",
+    "search_code"
+   ],
+   "answer": "Download progress in Ky is reported by wrapping the response's `ReadableStream` body using `TransformStream` and invoking the `onDownloadProgress` callback as chunks stream in.\n\n### Mechanism Breakdown\n\n1. **Detection & Validation (`Ky.#run`)**:\n   - When `onDownloadProgress` is passed in options, Ky checks if response streams are supported (`supportsResponseStreams`). If supported, it calls `streamResponse(response, this.#options.onDownloadProgress)` source/core/Ky.ts:650-660.\n\n2. **Determining Total Size (`streamResponse`)**:\n   - Ky inspects the response headers. If the response is content-coded (compressed, e.g., via `gzip`), `totalBytes` is set to `0` because `content-length` measures encoded bytes on the wire whereas the stream uncompresses them `source/utils/body.ts:200-213`.\n   - Otherwise, it retrieves the expected file size using `getContentLength(response.headers)` source/utils/body.ts:212.\n\n3. **Stream Transformation (`withProgress`)**:\n   - The original response body stream is passed through a `TransformStream` via `withProgress` source/utils/body.ts:78-110.\n   - As each chunk is transformed:\n     - The chunk is enqueued to pass downstream normally (`controller.enqueue(currentChunk)`) source/utils/body.ts:83.\n     - Ky tracks the cumulative `transferredBytes` using the *previous* chunk's byte length before advancing to the current chunk source/utils/body.ts:85-88.\n     - It calculates the completion percentage (`percent = transferredBytes / totalBytes`), bounded below `1` via `Number.EPSILON` to prevent premature 100% reports when total size estimates are inaccurate source/utils/body.ts:90-95.\n     - It invokes `onDownloadProgress({ percent, totalBytes: reportedTotalBytes, transferredBytes }, previousChunk)` source/utils/body.ts:100.\n   - In the `flush()` hook when the stream completes, it fires a final progress event with `percent: 1` and the final chunk source/utils/body.ts:102-106."
+  },
+  {
+   "dataset": "ky",
+   "q": "How does the delay helper stop waiting when the request is aborted?",
+   "gold": [
+    "source/utils/delay.ts"
+   ],
+   "gold_cited": true,
+   "citations": 5,
+   "valid": 5,
+   "grounded": 5,
+   "steps": 3,
+   "llm_calls": 4,
+   "input_tokens": 12332,
+   "output_tokens": 325,
+   "latency_ms": 50122.1,
+   "tools": [
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "The `delay` helper stops waiting and aborts when the request is aborted using an `AbortSignal` and event listeners `source/utils/delay.ts:9-28`.\n\nSpecifically, it works as follows:\n1. **Initial Check**: If a `signal` is provided, it immediately checks if the signal has already been aborted via `signal.throwIfAborted()` `source/utils/delay.ts:14-15`.\n2. **Event Listener**: It registers a one-time event listener (`{once: true}`) for the `'abort'` event on the signal (`source/utils/delay.ts:16`).\n3. **Abort Handler**: When the abort event fires (`source/utils/delay.ts:19-22`):\n   - It clears the running timeout using `clearTimeout(timeoutId)` to stop waiting.\n   - It rejects the promise with `signal.reason`.\n4. **Successful Completion**: If the delay times out normally before an abort occurs, it removes the `'abort'` event listener and resolves the promise (`source/utils/delay.ts:24-27`)."
+  },
+  {
+   "dataset": "ky",
+   "q": "How are HTTP method names normalised?",
+   "gold": [
+    "source/utils/normalize.ts"
+   ],
+   "gold_cited": true,
+   "citations": 2,
+   "valid": 2,
+   "grounded": 2,
+   "steps": 4,
+   "llm_calls": 5,
+   "input_tokens": 23038,
+   "output_tokens": 311,
+   "latency_ms": 21780.4,
+   "tools": [
+    "grep",
+    "search_code",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "HTTP method names are normalised using the `normalizeRequestMethod` function located in `source/utils/normalize.ts`:\n\n1. **Standard & Custom Methods**: \n   - If the method name (converted to lowercase) matches one of the known request methods defined in `requestMethods` (which are `get`, `post`, `put`, `patch`, `head`, `delete`, and `query`), it is converted to uppercase (`input.toUpperCase()`) `source/utils/normalize.ts:6-7`.\n   - Otherwise, the method name is returned as-is, preserving case-sensitivity for custom methods `source/utils/normalize.ts:6-7`.\n\n2. **Retry Methods**:\n   - For retry configuration matching, `normalizeRetryMethod` checks if the lowercase method exists in a set of case-insensitive methods (`requestMethods`, `options`, `trace`), in which case it normalises it to lowercase; otherwise it preserves its case `source/utils/normalize.ts:9-15`."
+  },
+  {
+   "dataset": "ky",
+   "q": "Where are the type definitions for the hooks option?",
+   "error": "gemini call failed: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '",
+   "latency_ms": 128881.14919999498
+  },
+  {
+   "dataset": "ky",
+   "q": "How can a hook force a request to be retried?",
+   "gold": [
+    "source/errors/ForceRetryError.ts",
+    "source/core/Ky.ts"
+   ],
+   "gold_cited": true,
+   "citations": 6,
+   "valid": 6,
+   "grounded": 6,
+   "steps": 6,
+   "llm_calls": 7,
+   "input_tokens": 30632,
+   "output_tokens": 474,
+   "latency_ms": 86725.7,
+   "tools": [
+    "search_code",
+    "search_code",
+    "grep",
+    "read_file",
+    "read_file",
+    "read_file"
+   ],
+   "answer": "An `afterResponse` hook can force a request to be retried by returning `ky.retry(options)` source/types/hooks.ts:350.\n\n### Details\n- **How it works:** Returning `ky.retry()` (optionally with configuration options like a custom `delay`, error `code`, or a replacement `request`) signals Ky to retry the request source/types/hooks.ts:384-387, source/types/hooks.ts:397-400. This allows retrying requests even when they return a successful HTTP status code (such as a 200 OK with an error payload in the body) source/types/hooks.ts:350.\n- **Constraints:** The forced retry respects the configured `retry.limit` option source/types/hooks.ts:350. Any other error thrown from an `afterResponse` hook that is not created via `ky.retry()` is treated as fatal and will not trigger retry behavior source/types/hooks.ts:354.\n- **Observability:** Forced retries are observable in subsequent `beforeRetry` and `beforeError` hooks (where they can be identified using the `isForceRetryError()` type guard) source/errors/ForceRetryError.ts:9, source/types/hooks.ts:306."
+  },
+  {
+   "dataset": "ky",
+   "q": "Which error class is used when validating a JSON response against a schema fails?",
+   "gold": [
+    "source/errors/SchemaValidationError.ts"
+   ],
+   "gold_cited": true,
+   "citations": 3,
+   "valid": 3,
+   "grounded": 3,
+   "steps": 1,
+   "llm_calls": 2,
+   "input_tokens": 3742,
+   "output_tokens": 122,
+   "latency_ms": 49950.0,
+   "tools": [
+    "search_code"
+   ],
+   "answer": "The error class used when validating a JSON response against a schema fails is **`SchemaValidationError`** (`source/errors/SchemaValidationError.ts:25-33`).\n\nWhen `.json(schema)` is called with a Standard Schema and validation fails, Ky throws `SchemaValidationError`, which contains an `issues` property with the validation issues from the schema (`source/core/Ky.ts:341-343`, `source/errors/SchemaValidationError.ts:26-31`)."
+  }
+ ]
+}

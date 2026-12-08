@@ -33,6 +33,22 @@ Per repo, MRR@10 for v1 against hybrid: cobra (Go) 0.00 to 0.92, FounderOS (Pyth
 ky (TypeScript) 0.00 to 0.66. v1 scores zero on Go and TypeScript because it could not index them.
 Full tables, latencies and the BGE runs: [`eval/results/retrieval.md`](eval/results/retrieval.md).
 
+### The agent end to end: does the answer cite the right lines?
+
+The same 50 questions through the full agent (`gemini-3.5-flash-lite`, BM25 retrieval, at most 6 tool
+rounds). 46 were answered; 4 failed on Gemini "503 high demand" errors and are left out of the rates. Latency includes retries on a free-tier key.
+
+| Metric | Value |
+|---|---|
+| Answer cites a file that holds the answer | 0.935 |
+| Answers with at least one citation | 1.0 |
+| Citations that exist (file and line range) | 0.997 |
+| Citations grounded in lines the agent read | 0.992 |
+| Tool rounds / LLM calls per answer | 3.8 / 4.8 |
+| Latency p50 / p95 | 41.7 s / 165.7 s |
+
+Raw rows: [`eval/results/agent.json`](eval/results/agent.json).
+
 ```bash
 python -m eval.retrieval            # checks out the pinned repos into eval/.repos and runs every config
 python -m eval.agent --embedder none  # end-to-end: answer file recall, citation validity and grounding (needs an LLM key)
@@ -133,7 +149,7 @@ the project's environment variables, or let visitors bring their own key.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,mcp,anthropic,local]"
-pytest            # 54 tests, no network or API key needed (a scripted LLM drives the agent tests)
+pytest            # 55 tests, no network or API key needed (a scripted LLM drives the agent tests)
 ruff check codeagent eval tests api
 ```
 
