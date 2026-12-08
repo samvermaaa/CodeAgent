@@ -23,10 +23,13 @@ import numpy as np
 from codeagent.chunking import Chunk, Symbol, chunk_file
 from codeagent.config import Settings
 from codeagent.embeddings import Embedder, get_embedder
+from codeagent.profile import is_test_path
 from codeagent.safety import looks_binary
 from codeagent.sources import Source, describe, list_files, make_repo_id, open_source
 
 INDEX_VERSION = 2
+TEST_PRIOR = 0.6  # score multipliers for the source-first prior (see RepoIndex._prior)
+DOC_PRIOR = 0.75
 Progress = Callable[[str, int, int], None]
 
 # ---------------------------------------------------------------------------------------- BM25
@@ -119,6 +122,7 @@ class RepoIndex:
     stats: dict = field(default_factory=dict)
     _bm25: BM25 | None = field(default=None, repr=False)
     _embedder: Embedder | None = field(default=None, repr=False)
+    _priors: dict | None = field(default=None, repr=False)
 
     @property
     def bm25(self) -> BM25:
@@ -134,7 +138,23 @@ class RepoIndex:
     def modes(self) -> list[str]:
         return ["bm25", "dense", "hybrid"] if self.vectors is not None and self._embedder else ["bm25"]
 
-    def search(self, query: str, k: int = 8, mode: str = "auto", path_prefix: str | None = None) -> list[Hit]:
+    def _prior(self, query: str) -> np.ndarray:
+        """Source-first prior: implementation beats tests and prose, unless the query asks for those."""
+        if self._priors is None:
+            self._priors = {
+                "test": np.array([is_test_path(c.path) for c in self.chunks]),
+                "doc": np.array([c.kind in ("doc", "text") for c in self.chunks]),
+            }
+        q = query.lower()
+        prior = np.ones(len(self.chunks), dtype=np.float32)
+        if not re.search(r"\b(tests?|spec|testing|fixtures?)\b", q):
+            prior[self._priors["test"]] *= TEST_PRIOR
+        if not re.search(r"\b(readme|docs?|documentation|guide|changelog|explain the project)\b", q):
+            prior[self._priors["doc"]] *= DOC_PRIOR
+        return prior
+
+    def search(self, query: str, k: int = 8, mode: str = "auto", path_prefix: str | None = None,
+               prefer_source: bool = True) -> list[Hit]:
         if not self.chunks:
             return []
         if mode == "auto":
@@ -153,10 +173,13 @@ class RepoIndex:
             q = self._embedder.embed([query], is_query=True)[0]
             raw["dense"] = self.vectors.astype(np.float32) @ q
         pool = max(k * 6, 50)
+        prior = self._prior(query) if prefer_source else None
         for name, scores in raw.items():
             s = scores.copy()
             if name == "bm25":
                 s[s <= 0] = -np.inf  # no lexical overlap: not a BM25 candidate
+            if prior is not None:
+                s = np.where(s > 0, s * prior, s / np.maximum(prior, 1e-6))
             if mask is not None:
                 s[~mask] = -np.inf
             order = np.argsort(-s)[:pool]

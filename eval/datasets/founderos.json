@@ -1,0 +1,27 @@
+{
+  "repo": "https://github.com/samvermaaa/FounderOS",
+  "commit": "96adc7bbcb49cccacf9b8bc41ac090273d5713f4",
+  "language": "Python (Flask)",
+  "questions": [
+    {"q": "How are inbound email replies classified?", "gold": ["app/automation/reply_classifier.py", "app/automation/keyword_classifier.py"]},
+    {"q": "Which scheduling library runs the background automation jobs and how are they registered?", "gold": ["app/automation/scheduler.py"]},
+    {"q": "How are leads imported from an uploaded CSV file?", "gold": ["app/imports/processor.py", "app/imports/jobs.py"]},
+    {"q": "Where is the LLM used to write the outreach email copy?", "gold": ["app/ai/email_generator.py"]},
+    {"q": "How does the follow-up engine decide when the next follow-up email is due?", "gold": ["app/automation/followup_engine.py"]},
+    {"q": "How does the app poll the mailbox over IMAP to find replies?", "gold": ["scripts/check_replies.py"]},
+    {"q": "How are bounced emails detected and handled?", "gold": ["app/bounce/service.py"]},
+    {"q": "How does lead enrichment derive information about a lead's company?", "gold": ["app/enrichment/engine.py"]},
+    {"q": "How is the sending domain's deliverability score computed?", "gold": ["app/deliverability/service.py"]},
+    {"q": "How are leads assigned to A/B test variants?", "gold": ["app/experiments/service.py"]},
+    {"q": "Where are the main database tables defined?", "gold": ["app/database/models.py", "app/database/new_models.py", "app/database/workspace_models.py"]},
+    {"q": "How are emails actually sent over SMTP?", "gold": ["app/email/mailer.py"]},
+    {"q": "How are workspaces created and how does a user switch between them?", "gold": ["app/workspace/service.py", "app/workspace/routes.py"]},
+    {"q": "How is email open tracking implemented?", "gold": ["app/tracking/routes.py"]},
+    {"q": "Which API endpoint lists campaigns and what statistics does it return?", "gold": ["app/api/campaign_routes.py"]},
+    {"q": "How do users log in and how are passwords checked?", "gold": ["app/auth/service.py", "app/auth/routes.py"]},
+    {"q": "How are outgoing webhooks delivered to external URLs?", "gold": ["app/webhooks/webhooks.py", "app/webhooks/routes.py"]},
+    {"q": "How is an email personalised for each lead?", "gold": ["app/personalization/service.py"]},
+    {"q": "How is the activity timeline for a lead assembled?", "gold": ["app/timeline/service.py"]},
+    {"q": "Where are automation runs logged?", "gold": ["app/logging_system/automation_log.py", "app/logging_system/logger.py"]}
+  ]
+}

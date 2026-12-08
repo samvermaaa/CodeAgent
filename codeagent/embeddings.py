@@ -9,7 +9,7 @@ import numpy as np
 
 from codeagent.config import Settings
 
-DEFAULT_LOCAL_MODEL = "BAAI/bge-small-en-v1.5"
+DEFAULT_LOCAL_MODEL = "sentence-transformers/all-MiniLM-L6-v2"  # best MRR@10 in eval/results/retrieval.md, 3x faster to index than bge-small
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
 

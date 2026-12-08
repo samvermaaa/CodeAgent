@@ -23,6 +23,7 @@ chroma_db/
 # Repos cloned for local runs and evals
 data/
 eval/.repos/
+eval/.cache/
 
 # Web
 web/node_modules/
