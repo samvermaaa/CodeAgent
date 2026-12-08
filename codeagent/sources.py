@@ -150,12 +150,14 @@ def _download_github_tarball(url: str, ref: str | None, dest: Path, max_bytes: i
     if len(data) > max_bytes:
         raise SourceError(f"Repository archive is larger than {max_bytes // 1_000_000} MB")
     dest.mkdir(parents=True)
-    commit = None
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        for member in tar.getmembers():
-            top, _, rel = member.name.partition("/")
-            if commit is None:
-                commit = top.rsplit("-", 1)[-1]  # codeload names the folder <repo>-<sha>
+        members = tar.getmembers()  # reads the pax global header too
+        # git archive stores the commit id as the pax "comment"; the folder name only carries the ref
+        commit = tar.pax_headers.get("comment", "")
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            commit = ""
+        for member in members:
+            _, _, rel = member.name.partition("/")
             if not rel or not member.isfile() or is_ignored(rel):
                 continue
             target = resolve_inside(dest, rel)
