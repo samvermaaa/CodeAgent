@@ -1,42 +1,83 @@
 """
-Vendor-agnostic LLM client interface for CodeAgent.
+Vendor-agnostic chat interface. The agent only sees LLMClient, normalised messages and LLMResponse.
 
-The LangGraph nodes depend only on LLMClient, never on provider-specific SDK types.
-Concrete adapters (Gemini, OpenAI) implement native function calling behind this interface.
+Message format (provider adapters translate it):
+  {"role": "system" | "user", "content": str}
+  {"role": "assistant", "content": str | None, "tool_calls": [{"id", "name", "arguments"}], "raw": <provider turn>}
+  {"role": "tool", "tool_call_id": str, "name": str, "content": str}
 """
 
 from __future__ import annotations
 
+import logging
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
+RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
+
 
 @dataclass
 class ToolCall:
-    """Normalized tool invocation from any LLM provider."""
-
     id: str
     name: str
     arguments: dict[str, Any]
 
 
 @dataclass
-class LLMResponse:
-    """Normalized LLM response consumed by graph nodes."""
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
 
+    def add(self, other: Usage) -> None:
+        self.input_tokens += other.input_tokens
+        self.output_tokens += other.output_tokens
+
+
+@dataclass
+class LLMResponse:
     content: str | None
     tool_calls: list[ToolCall] = field(default_factory=list)
-    raw: Any = None
+    usage: Usage = field(default_factory=Usage)
+    raw: Any = None  # provider-native assistant turn, replayed verbatim on the next call
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+def _status(exc: Exception) -> int | None:
+    for attr in ("status_code", "code", "status"):
+        val = getattr(exc, attr, None)
+        if isinstance(val, int):
+            return val
+    return None
 
 
 class LLMClient(ABC):
-    """Abstract chat client with optional tool/function calling."""
+    provider: str = "?"
+    model: str = "?"
+    max_retries: int = 4
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> LLMResponse:
+        """Call the provider, retrying rate limits / transient errors with exponential backoff."""
+        for attempt in range(self.max_retries + 1):
+            try:
+                return self._chat(messages, tools)
+            except Exception as exc:  # noqa: BLE001 - provider SDKs raise many types
+                status = _status(exc)
+                transient = status in RETRYABLE_STATUS or type(exc).__name__ in (
+                    "APIConnectionError", "APITimeoutError", "ConnectError", "ReadTimeout", "ServerError")
+                if not transient or attempt == self.max_retries:
+                    raise LLMError(f"{self.provider} call failed: {exc}") from exc
+                wait = 2 ** (attempt + 1)
+                logger.warning("%s returned %s; retry %d/%d in %ds", self.provider, status, attempt + 1,
+                               self.max_retries, wait)
+                time.sleep(wait)
+        raise AssertionError("unreachable")
 
     @abstractmethod
-    def chat(
-        self,
-        messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]] | None = None,
-    ) -> LLMResponse:
-        """Send messages and optional tool schemas; return normalized response."""
+    def _chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> LLMResponse: ...

@@ -1,6 +1,8 @@
-# Secrets — never commit
+# Secrets: never commit
 .env
 **/.env
+.env.local
+.vercel
 
 # Python
 __pycache__/
@@ -9,17 +11,23 @@ __pycache__/
 venv/
 .venv/
 .pytest_cache/
+.ruff_cache/
 dist/
 build/
 
-# Generated / local runtime artifacts
+# Runtime caches / v1 artifacts
 chroma_db/
 **/chroma_db/
-codeagent/eval/eval_results.csv
-codeagent/eval/pytest_run.log
+.codeagent/
 
-# External data source (clone per README)
+# Repos cloned for local runs and evals
 data/
+eval/.repos/
+
+# Web
+web/node_modules/
+web/.next/
+web/out/
 
 # IDE / OS
 .idea/
