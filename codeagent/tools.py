@@ -92,6 +92,11 @@ def normalise_path(path: str) -> str:
     return p.lstrip("/")
 
 
+# Models often shorten argument names (seen live: read_file(end=...)); map them instead of failing.
+ARG_ALIASES = {"start": "start_line", "end": "end_line", "line_start": "start_line", "line_end": "end_line",
+               "file": "path", "filepath": "path", "file_path": "path", "q": "query", "symbol": "name"}
+
+
 class Toolbox:
     def __init__(self, index: RepoIndex, top_k: int = 8) -> None:
         self.index = index
@@ -105,8 +110,9 @@ class Toolbox:
         args = args or {}
         if name not in TOOL_NAMES:
             return {"error": f"Unknown tool {name!r}. Available: {sorted(TOOL_NAMES)}"}
+        args = {ARG_ALIASES.get(k, k): v for k, v in args.items() if v is not None}
         try:
-            return getattr(self, f"_t_{name}")(**{k: v for k, v in args.items() if v is not None})
+            return getattr(self, f"_t_{name}")(**args)
         except ToolError as exc:
             return {"error": str(exc)}
         except TypeError as exc:

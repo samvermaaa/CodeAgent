@@ -38,7 +38,9 @@ def test_local_paths_can_be_disabled(repo, settings):
 
 def test_tarball_fallback_extracts_safely(tmp_path, monkeypatch):
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+    sha = "3541888878c4d303a8bc2ad61815f4e048f55a5d"
+    # like GitHub's archives: the commit id in the pax global header, the folder named after the ref
+    with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.PAX_FORMAT, pax_headers={"comment": sha}) as tar:
         for name, data in [("b-abc1234/src/ok.py", b"x = 1\n"), ("b-abc1234/../../evil.py", b"pwn\n"),
                            ("b-abc1234/.env", b"SECRET=1\n")]:
             info = tarfile.TarInfo(name)
@@ -58,7 +60,7 @@ def test_tarball_fallback_extracts_safely(tmp_path, monkeypatch):
     sources._download_github_tarball("https://github.com/a/b", None, dest, 10_000_000)
     assert (dest / "src" / "ok.py").read_text() == "x = 1\n"
     assert not (tmp_path / "evil.py").exists() and not (dest / ".env").exists()
-    assert (dest / ".codeagent-commit").read_text() == "abc1234"
+    assert (dest / ".codeagent-commit").read_text() == sha
 
 
 def test_message_conversion_for_providers():

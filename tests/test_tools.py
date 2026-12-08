@@ -46,3 +46,9 @@ def test_list_dir_and_overview(tb):
 def test_unknown_tool_and_bad_args_return_errors(tb):
     assert "error" in tb.call("delete_file", {"path": "src/auth.py"})
     assert "error" in tb.call("read_file", {"nope": 1})
+
+
+def test_shortened_argument_names_are_accepted(tb):
+    # seen live: a model called read_file(path=..., start=..., end=...)
+    r = tb.call("read_file", {"path": "src/auth.py", "start": 10, "end": 12})
+    assert "error" not in r and r["start_line"] == 10 and r["end_line"] == 12

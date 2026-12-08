@@ -1,0 +1,106 @@
+/* page CSS: only what sits inside a visual and the kit lacks (sections-library.md: app-frame, features-2x2) */
+
+/* hero window: light app on the painted ground; the exchange stays in the window's top 280px */
+.hero__window { background:
+  radial-gradient(120% 60% at 70% 118%, #6f7f3a 0 40%, transparent 41%),
+  radial-gradient(90% 50% at 10% 108%, #57703f 0 42%, transparent 43%),
+  radial-gradient(80% 40% at 60% 92%, #9fb2c4 0 40%, transparent 41%),
+  linear-gradient(#5f93cc, #a9c7e4 70%, #c8d6dd); }
+.hero__window .d-win__bar b { color: #16181a; font-weight: 500; }
+.hero__window .d-win__bar .sp { flex: 1; }
+.hero__window .d-win__body { grid-template-columns: 200px 1fr; min-height: 420px; }
+.hero__window .d-chat { padding: 16px 20px; gap: 10px; }
+.hero__window .d-msg--me { background: #e9ecf1; }
+.hero__window .d-msg--bot { background: #f4f5f8; max-width: 88%; }
+.hero__window .d-tool { color: #5d6470; }
+.hero__window code, .answer code { font: 400 .92em/1 var(--font-mono); }
+.hero__window cite { font: 500 13px/1 var(--font-mono); font-style: normal; color: var(--p-accent); white-space: nowrap; }
+.acts { display: flex; gap: 8px; } .acts span { height: 30px; padding: 0 12px; border-radius: 99px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; background: #e7f4ec; color: #17673f; }
+.acts span + span { background: #16181a; color: #fff; }
+@media (max-width: 639px) {
+  .hero__window .d-win__body { grid-template-columns: 1fr; } .hero__window .d-side { display: none; }
+  .hero__window .d-win__bar span:not(.d-win__dots):not(:nth-child(2)) { display: none; }
+  .hero__window .d-tool { display: none; } .hero__window .d-chat { padding: 12px 14px; font-size: 13px; }
+}
+
+/* app-frame (the recipe's whole CSS), holding the live demo */
+.app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+.app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+.app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.app > .app__pane--list::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+@media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+@media (max-width: 1023px) {
+  .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .app > .app__pane--list { max-height: 252px; }
+  .app > .app__pane--list::after { display: none; }
+  .app .ui-win__side { display: none; }
+  .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+  .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+}
+@media (max-width: 639px) { .app > .app__pane--list { max-height: 440px; } }
+
+/* the open pane: the question form over the streamed answer, scrolling inside the pane */
+.app > .app__pane--open { display: flex; flex-direction: column; }
+.ask { padding: 16px 20px 12px; border-bottom: 1px solid var(--u-line); display: grid; gap: 10px; }
+.ask__row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.ask__field { display: grid; gap: 4px; font-size: 13px; color: var(--p-muted); min-width: 0; }
+.ask__field--repo { flex: 0 1 180px; } .ask__field--q, .ask__field--grow { flex: 1 1 260px; }
+.ask__field input, .ask__field select { height: 40px; padding: 0 12px; border: 1px solid var(--u-border); border-radius: 6px; background: #fff; color: var(--p-ink); font: 400 15px/1 var(--font-text); width: 100%; }
+.ask__field input:focus-visible, .ask__field select:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 1px; }
+.ask__go { height: 40px; }
+.ask__key summary { cursor: pointer; font-size: 13px; color: var(--p-muted); width: max-content; }
+.ask__key[open] summary { margin-bottom: 8px; }
+.answer { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 24px; font-size: 15px; line-height: 1.55; }
+.answer__status { margin: 0 0 10px; font-size: 13px; color: var(--p-muted); }
+.answer__status.is-error { color: #a3271b; }
+.answer__body p { margin: 0 0 10px; max-width: 68ch; }
+.answer__body pre { overflow: auto; padding: 10px 12px; background: #f4f5f8; border-radius: 6px; font: 400 13px/1.5 var(--font-mono); }
+.cite { font: 500 13px/1 var(--font-mono); color: var(--p-accent); text-decoration: none; padding: 2px 6px; border-radius: 4px; background: rgb(31 45 230 / .07); white-space: nowrap; }
+.cite:hover { background: rgb(31 45 230 / .14); }
+.cite.is-bad { color: #a3271b; background: #fbe6e3; text-decoration: line-through; }
+.ui-win__row.is-new { animation: row-in 180ms cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .ui-win__row.is-new { animation: none; } }
+#demo .app { height: min(560px, calc(100svh - 300px)); min-height: 440px; }
+@media (max-width: 639px) { .ask { padding: 12px 14px; } .answer { padding: 12px 14px 20px; } }
+
+/* how: the facts as plain lines */
+.facts { list-style: none; padding: 0; display: grid; gap: 10px; }
+#how .frame--split .dg { width: 100%; height: 100%; }
+
+/* surfaces: one panel height for the four */
+#surfaces .panel { --p-h: 336px; }
+#surfaces .panel > .dg { width: 100%; height: 100%; }
+@media (max-width: 639px) { #surfaces .panel { --p-h: 240px; } }
+
+/* benchmarks: bars on the dark band */
+.bench { display: grid; gap: 14px; align-content: start; }
+.bench__title { margin: 0 0 6px; color: var(--muted); font-size: var(--t-small); }
+.bench__row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 3rem; gap: 14px; align-items: center; }
+.bench__row i { display: block; height: 28px; width: calc(var(--v) * 100%); background: rgb(238 240 243 / .22); border-radius: 2px; }
+.bench__row.is-best i { background: #5a68ff; }
+.bench__row b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.bench__table { width: 100%; margin-top: 18px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.bench__table th, .bench__table td { text-align: left; padding: 10px 0; border-top: 1px solid rgb(238 240 243 / .14); font-weight: 400; }
+.bench__table thead th { color: var(--muted); font-size: var(--t-small); }
+@media (max-width: 639px) { .bench__row { grid-template-columns: minmax(0, 1fr) 3rem; } .bench__row i { grid-column: 1 / -1; grid-row: 2; } }
+
+/* nav card: the benchmark bars, small */
+.menu-card__chart { display: flex; align-items: end; gap: 10px; padding: 20px; height: 120px; }
+.menu-card__chart span { flex: 1; height: calc(var(--v) * 100%); background: var(--p-accent); opacity: .35; }
+.menu-card__chart span:last-child { opacity: 1; }
+
+/* fixes from the checker: body text in ink-grey at 7:1, the trace states darker, plain facts, the close word fits */
+.hero.hero--centred .hero__lead, .lead-ink { color: #3b414b; }
+.app .ui-win__st { color: #3b414b; }
+.acts span { background: none; color: #17673f; padding: 0; height: auto; }
+.close__word { line-height: 1.04; }
+@media (max-width: 639px) { .close__word { font-size: clamp(44px, 15vw, 80px); } #demo .app { height: 1060px; } }
+.providers { display: flex; gap: 14px; margin-top: var(--s-5); }
+.providers img { width: 40px; height: 40px; }
+/* a phone keeps the four surfaces in two screens: the terminal keeps its height, the other three panels are cut lower */
+@media (max-width: 639px) {
+  #surfaces .card:not(:first-child) .panel, #surfaces .grid + .grid .panel { --p-h: 196px; }
+  #surfaces .section-head .muted { display: none; }
+}

@@ -36,3 +36,8 @@ web/out/
 *.swp
 .DS_Store
 Thumbs.db
+
+.vercel
+
+# design-kit working files (screenshots, gate state)
+site/.taste-skill/
