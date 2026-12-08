@@ -62,7 +62,7 @@
 .ui-win__row.is-new { animation: row-in 180ms cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .ui-win__row.is-new { animation: none; } }
-#demo .app { height: min(560px, calc(100svh - 300px)); min-height: 440px; }
+#demo .app { flex: none; height: min(560px, calc(100svh - 300px)); min-height: 440px; }
 @media (max-width: 639px) { .ask { padding: 12px 14px; } .answer { padding: 12px 14px 20px; } }
 
 /* how: the facts as plain lines */
@@ -70,7 +70,7 @@
 #how .frame--split .dg { width: 100%; height: 100%; }
 
 /* surfaces: one panel height for the four */
-#surfaces .panel { --p-h: 336px; }
+#surfaces .panel { --p-h: 336px; flex: none; height: var(--p-h); }
 #surfaces .panel > .dg { width: 100%; height: 100%; }
 @media (max-width: 639px) { #surfaces .panel { --p-h: 240px; } }
 
@@ -105,3 +105,8 @@
   #surfaces .panel:not(.ui-term) { --p-h: 196px; }
   #surfaces .section-head .muted { display: none; }
 }
+
+/* sections take their content's height, not a whole screen: no empty bands between short sections */
+main > :is(section, .section):not(.hero, .section--hero), footer.closing { height: auto; min-height: 0; }
+main > :is(section, .section):not(.hero, .section--hero) > :is(.wrap, .container), footer.closing > .wrap { height: auto; }
+#surfaces > .wrap { row-gap: var(--s-7); }
