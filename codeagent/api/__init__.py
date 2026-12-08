@@ -1,1 +1,0 @@
-"""FastAPI layer for CodeAgent."""

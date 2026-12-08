@@ -1,22 +1,42 @@
-"""
-LLM client factory for CodeAgent.
-
-Selects GeminiClient or OpenAIClient based on LLM_PROVIDER config.
-"""
+"""LLM client factory."""
 
 from __future__ import annotations
 
-from codeagent.config import Settings, get_settings
-from codeagent.llm.base import LLMClient
-from codeagent.llm.gemini_client import GeminiClient
-from codeagent.llm.openai_client import OpenAIClient
+from codeagent.config import Settings
+from codeagent.llm.base import LLMClient, LLMError, LLMResponse, ToolCall, Usage
+
+__all__ = ["LLMClient", "LLMError", "LLMResponse", "ToolCall", "Usage", "create_llm", "ScriptedLLM"]
 
 
-def create_llm_client(settings: Settings | None = None) -> LLMClient:
-    """Instantiate the configured LLM client adapter."""
-    settings = settings or get_settings()
-    if settings.llm_provider == "openai":
-        return OpenAIClient(settings)
-    if settings.llm_provider == "gemini":
-        return GeminiClient(settings)
-    raise ValueError(f"Unsupported LLM_PROVIDER: {settings.llm_provider}")
+def create_llm(settings: Settings) -> LLMClient:
+    provider = settings.llm_provider
+    if provider == "gemini":
+        from codeagent.llm.gemini_client import GeminiClient
+
+        return GeminiClient(settings.gemini_api_key, settings.model)
+    if provider == "openai":
+        from codeagent.llm.openai_client import OpenAIClient
+
+        return OpenAIClient(settings.openai_api_key, settings.model, settings.openai_base_url)
+    if provider == "anthropic":
+        from codeagent.llm.anthropic_client import AnthropicClient
+
+        return AnthropicClient(settings.anthropic_api_key, settings.model)
+    raise ValueError(f"Unsupported LLM_PROVIDER {provider!r} (use gemini, openai or anthropic)")
+
+
+class ScriptedLLM(LLMClient):
+    """Deterministic stand-in for tests and offline demos: returns queued responses in order."""
+
+    provider = "scripted"
+    model = "scripted"
+
+    def __init__(self, responses: list[LLMResponse]) -> None:
+        self.responses = list(responses)
+        self.calls: list[list[dict]] = []
+
+    def _chat(self, messages, tools):
+        self.calls.append([dict(m) for m in messages])
+        if not self.responses:
+            return LLMResponse("(no more scripted responses)")
+        return self.responses.pop(0)

@@ -1,0 +1,48 @@
+import pytest
+
+from codeagent.tools import Toolbox
+
+
+@pytest.fixture
+def tb(index):
+    return Toolbox(index)
+
+
+@pytest.mark.parametrize("path", ["../../etc/passwd", "/etc/passwd", ".env", "config/credentials.json",
+                                  "node_modules/lib/index.js", "src/../../outside.py", "C:\\Windows\\win.ini"])
+def test_read_file_refuses_unsafe_paths(tb, path):
+    assert "error" in tb.call("read_file", {"path": path})
+
+
+def test_read_file_ranges_are_numbered_and_capped(tb):
+    r = tb.call("read_file", {"path": "./src/auth.py", "start_line": 10, "end_line": 12})
+    assert r["path"] == "src/auth.py"
+    assert r["content"].splitlines()[0].startswith("10| def hash_password")
+    assert tb.evidence["src/auth.py"] == [(10, 12)]
+    assert "error" in tb.call("read_file", {"path": "src/auth.py", "start_line": 10_000})
+
+
+def test_grep_and_invalid_regex_fallback(tb):
+    r = tb.call("grep", {"pattern": r"router\.get\(", "path_glob": "*.js"})
+    assert r["matches"][0]["path"] == "api/routes.js"
+    assert tb.call("grep", {"pattern": "(unclosed"})["matches"] == []
+
+
+def test_symbols_and_references(tb):
+    r = tb.call("find_symbol", {"name": "SessionStore.create"})
+    assert r["symbols"][0]["path"] == "src/auth.py"
+    refs = tb.call("find_references", {"name": "SessionStore"})["references"]
+    assert refs and all("class SessionStore" not in ref["text"] for ref in refs)
+
+
+def test_list_dir_and_overview(tb):
+    entries = tb.call("list_dir", {"path": ".", "depth": 1})["entries"]
+    assert any(e.startswith("src/") for e in entries)
+    overview = tb.call("repo_overview", {})
+    assert {"Express", "React"} <= set(overview["frameworks"])
+    assert "cmd/server/main.go" in overview["entry_points"]
+
+
+def test_unknown_tool_and_bad_args_return_errors(tb):
+    assert "error" in tb.call("delete_file", {"path": "src/auth.py"})
+    assert "error" in tb.call("read_file", {"nope": 1})
