@@ -1,9 +1,4 @@
-"""
-Google Gemini adapter for the CodeAgent LLMClient interface.
-
-Translates normalized messages/tools into the google-genai SDK and maps responses
-back to LLMResponse so graph nodes remain provider-agnostic.
-"""
+"""Google Gemini via the google-genai SDK, with native function calling."""
 
 from __future__ import annotations
 
@@ -11,107 +6,77 @@ import json
 import uuid
 from typing import Any
 
-from google import genai
-from google.genai import types
-
-from codeagent.config import Settings, get_settings
-from codeagent.llm.base import LLMClient, LLMResponse, ToolCall
+from codeagent.llm.base import LLMClient, LLMResponse, ToolCall, Usage
 
 
 class GeminiClient(LLMClient):
-    """Gemini-backed LLMClient using native function calling."""
+    provider = "gemini"
 
-    def __init__(self, settings: Settings | None = None) -> None:
-        self.settings = settings or get_settings()
-        if not self.settings.gemini_api_key:
-            raise ValueError("GEMINI_API_KEY is required when LLM_PROVIDER=gemini")
-        self._client = genai.Client(api_key=self.settings.gemini_api_key)
-        self._model = self.settings.gemini_model
+    def __init__(self, api_key: str, model: str) -> None:
+        from google import genai
 
-    def _to_gemini_tools(self, tools: list[dict[str, Any]]) -> list[types.Tool]:
-        declarations = []
-        for tool in tools:
-            declarations.append(
-                types.FunctionDeclaration(
-                    name=tool["name"],
-                    description=tool.get("description", ""),
-                    parameters=tool.get("parameters", {}),
-                )
-            )
-        return [types.Tool(function_declarations=declarations)]
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY is required for LLM_PROVIDER=gemini")
+        self._client = genai.Client(api_key=api_key)
+        self.model = model
 
-    def _to_gemini_contents(self, messages: list[dict[str, Any]]) -> list[types.Content]:
+    def _contents(self, messages: list[dict[str, Any]]):
+        from google.genai import types
+
         contents: list[types.Content] = []
-        for msg in messages:
-            role = msg.get("role", "user")
-            if role == "assistant":
-                gemini_role = "model"
-            elif role == "tool":
-                gemini_role = "user"
+        for m in messages:
+            if m["role"] == "system":
+                continue
+            if m["role"] == "assistant":
+                if m.get("raw") is not None:  # replay the exact turn (keeps thought signatures)
+                    contents.append(m["raw"])
+                    continue
+                parts = [types.Part(text=m["content"])] if m.get("content") else []
+                parts += [types.Part(function_call=types.FunctionCall(name=tc["name"], args=tc["arguments"]))
+                          for tc in m.get("tool_calls") or []]
+                contents.append(types.Content(role="model", parts=parts))
+            elif m["role"] == "tool":
+                part = types.Part(function_response=types.FunctionResponse(
+                    name=m["name"], response=_as_object(m["content"])))
+                if contents and contents[-1].role == "user" and contents[-1].parts and \
+                        contents[-1].parts[0].function_response is not None:
+                    contents[-1].parts.append(part)  # parallel calls answer in one turn
+                else:
+                    contents.append(types.Content(role="user", parts=[part]))
             else:
-                gemini_role = "user"
-
-            parts: list[types.Part] = []
-            if msg.get("content"):
-                parts.append(types.Part(text=str(msg["content"])))
-            if msg.get("tool_calls"):
-                for tc in msg["tool_calls"]:
-                    parts.append(
-                        types.Part(
-                            function_call=types.FunctionCall(
-                                name=tc["name"],
-                                args=tc.get("arguments", {}),
-                            )
-                        )
-                    )
-            if msg.get("role") == "tool" and msg.get("name"):
-                parts = [
-                    types.Part(
-                        function_response=types.FunctionResponse(
-                            name=msg["name"],
-                            response={"result": msg.get("content", "")},
-                        )
-                    )
-                ]
-            if parts:
-                contents.append(types.Content(role=gemini_role, parts=parts))
+                contents.append(types.Content(role="user", parts=[types.Part(text=m["content"])]))
         return contents
 
-    def chat(
-        self,
-        messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]] | None = None,
-    ) -> LLMResponse:
-        config_kwargs: dict[str, Any] = {}
-        if tools:
-            config_kwargs["tools"] = self._to_gemini_tools(tools)
+    def _chat(self, messages, tools):
+        from google.genai import types
 
-        response = self._client.models.generate_content(
-            model=self._model,
-            contents=self._to_gemini_contents(messages),
-            config=types.GenerateContentConfig(**config_kwargs) if config_kwargs else None,
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system") or None
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            tools=[types.Tool(function_declarations=[types.FunctionDeclaration(
+                name=t["name"], description=t["description"], parameters=t["parameters"]) for t in tools])]
+            if tools else None,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
+        resp = self._client.models.generate_content(model=self.model, contents=self._contents(messages), config=config)
+        cand = (resp.candidates or [None])[0]
+        texts, calls = [], []
+        raw = cand.content if cand is not None else None
+        for part in (raw.parts if raw is not None and raw.parts else []):
+            if part.text and not getattr(part, "thought", False):
+                texts.append(part.text)
+            if part.function_call:
+                fc = part.function_call
+                calls.append(ToolCall(fc.id or uuid.uuid4().hex[:12], fc.name or "", dict(fc.args or {})))
+        meta = resp.usage_metadata
+        usage = Usage(getattr(meta, "prompt_token_count", 0) or 0,
+                      (getattr(meta, "candidates_token_count", 0) or 0) + (getattr(meta, "thoughts_token_count", 0) or 0))
+        return LLMResponse("\n".join(texts) or None, calls, usage, raw)
 
-        content_parts: list[str] = []
-        tool_calls: list[ToolCall] = []
 
-        for candidate in response.candidates or []:
-            for part in candidate.content.parts or []:
-                if part.text:
-                    content_parts.append(part.text)
-                if part.function_call:
-                    fc = part.function_call
-                    args = dict(fc.args) if fc.args else {}
-                    tool_calls.append(
-                        ToolCall(
-                            id=str(uuid.uuid4()),
-                            name=fc.name or "",
-                            arguments=args,
-                        )
-                    )
-
-        return LLMResponse(
-            content="\n".join(content_parts) if content_parts else None,
-            tool_calls=tool_calls,
-            raw=response,
-        )
+def _as_object(content: str) -> dict:
+    try:
+        value = json.loads(content)
+    except (json.JSONDecodeError, TypeError):
+        return {"result": content}
+    return value if isinstance(value, dict) else {"result": value}

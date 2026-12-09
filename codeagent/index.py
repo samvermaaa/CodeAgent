@@ -1,0 +1,369 @@
+"""
+Per-repo hybrid index: BM25 over code-aware tokens + optional dense embeddings, fused with RRF.
+
+Stored under <cache>/indexes/<repo_id>/ as plain files (meta.json, chunks.jsonl, symbols.jsonl,
+vectors.npy). Re-indexing re-embeds only chunks from files whose content hash changed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import shutil
+import time
+from collections import Counter, defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from codeagent.chunking import Chunk, Symbol, chunk_file
+from codeagent.config import Settings
+from codeagent.embeddings import Embedder, get_embedder
+from codeagent.profile import is_test_path
+from codeagent.safety import looks_binary
+from codeagent.sources import Source, describe, list_files, make_repo_id, open_source
+
+INDEX_VERSION = 2
+TEST_PRIOR = 0.6  # score multipliers for the source-first prior (see RepoIndex._prior)
+DOC_PRIOR = 0.75
+Progress = Callable[[str, int, int], None]
+
+# ---------------------------------------------------------------------------------------- BM25
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d+")
+_SUBWORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+STOPWORDS = frozenset(
+    "the a an and or of to in on for is are was be by with as at it this that from how what where "
+    "which who does do did can i we you use used using get set self return def function class "
+    "import if else none true false null var let const new".split()
+)
+
+
+_SUFFIXES = (("ies", "i"), ("ied", "i"), ("ier", "i"), ("ing", ""), ("ers", ""), ("er", ""), ("ed", ""),
+             ("es", ""), ("s", ""), ("y", "i"))
+
+
+def _stem(tok: str) -> str:
+    """Crude suffix stripper: classify/classified/classifier -> classifi. Good enough for BM25 recall."""
+    for suf, rep in _SUFFIXES:
+        if tok.endswith(suf) and len(tok) - len(suf) >= 3:
+            return tok[: -len(suf)] + rep
+    return tok
+
+
+def tokenize(text: str) -> list[str]:
+    """Identifiers are kept whole *and* split: `getUserById` -> getuserbyid, get, user, by, id."""
+    out: list[str] = []
+    for word in _WORD.findall(text):
+        low = word.lower()
+        parts = [p.lower() for p in _SUBWORD.findall(word)]
+        if len(low) > 1 and low not in STOPWORDS:
+            out.append(_stem(low))
+        if len(parts) > 1:
+            out.extend(_stem(p) for p in parts if len(p) > 1 and p not in STOPWORDS)
+    return out
+
+
+class BM25:
+    def __init__(self, docs: list[list[str]], k1: float = 1.2, b: float = 0.75) -> None:
+        self.k1, self.b, self.n = k1, b, len(docs)
+        self.doc_len = np.array([len(d) for d in docs], dtype=np.float32)
+        self.avgdl = float(self.doc_len.mean()) if self.n else 0.0
+        postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
+        for i, doc in enumerate(docs):
+            for term, tf in Counter(doc).items():
+                postings[term].append((i, tf))
+        self.postings = {
+            t: (np.array([i for i, _ in p], dtype=np.int32), np.array([tf for _, tf in p], dtype=np.float32))
+            for t, p in postings.items()
+        }
+
+    def scores(self, query_tokens: list[str]) -> np.ndarray:
+        scores = np.zeros(self.n, dtype=np.float32)
+        norm = self.k1 * (1 - self.b + self.b * self.doc_len / max(self.avgdl, 1e-9))
+        for term in set(query_tokens):
+            if term not in self.postings:
+                continue
+            ids, tf = self.postings[term]
+            idf = math.log(1 + (self.n - len(ids) + 0.5) / (len(ids) + 0.5))
+            scores[ids] += idf * tf * (self.k1 + 1) / (tf + norm[ids])
+        return scores
+
+
+# --------------------------------------------------------------------------------------- index
+@dataclass
+class Hit:
+    chunk: Chunk
+    score: float
+    ranks: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self, max_lines: int | None = None) -> dict:
+        text = self.chunk.text
+        if max_lines is not None:
+            lines = text.split("\n")
+            text = "\n".join(lines[:max_lines]) + (f"\n… ({len(lines) - max_lines} more lines)" if len(lines) > max_lines else "")
+        c = self.chunk
+        return {"path": c.path, "start": c.start, "end": c.end, "symbol": c.symbol, "kind": c.kind,
+                "lang": c.lang, "score": round(self.score, 4), "text": text}
+
+
+@dataclass
+class RepoIndex:
+    source: Source
+    files: dict[str, str]  # path -> sha1 of content
+    chunks: list[Chunk]
+    symbols: list[Symbol]
+    vectors: np.ndarray | None = None
+    embedder_name: str | None = None
+    built_at: float = field(default_factory=time.time)
+    stats: dict = field(default_factory=dict)
+    _bm25: BM25 | None = field(default=None, repr=False)
+    _embedder: Embedder | None = field(default=None, repr=False)
+    _priors: dict | None = field(default=None, repr=False)
+
+    @property
+    def bm25(self) -> BM25:
+        if self._bm25 is None:
+            self._bm25 = BM25([tokenize(c.search_text()) for c in self.chunks])
+        return self._bm25
+
+    def attach_embedder(self, embedder: Embedder | None) -> None:
+        if embedder is not None and embedder.name == self.embedder_name:
+            self._embedder = embedder
+
+    @property
+    def modes(self) -> list[str]:
+        return ["bm25", "dense", "hybrid"] if self.vectors is not None and self._embedder else ["bm25"]
+
+    def _prior(self, query: str) -> np.ndarray:
+        """Source-first prior: implementation beats tests and prose, unless the query asks for those."""
+        if self._priors is None:
+            self._priors = {
+                "test": np.array([is_test_path(c.path) for c in self.chunks]),
+                "doc": np.array([c.kind in ("doc", "text") for c in self.chunks]),
+            }
+        q = query.lower()
+        prior = np.ones(len(self.chunks), dtype=np.float32)
+        if not re.search(r"\b(tests?|spec|testing|fixtures?)\b", q):
+            prior[self._priors["test"]] *= TEST_PRIOR
+        if not re.search(r"\b(readme|docs?|documentation|guide|changelog|explain the project)\b", q):
+            prior[self._priors["doc"]] *= DOC_PRIOR
+        return prior
+
+    def search(self, query: str, k: int = 8, mode: str = "auto", path_prefix: str | None = None,
+               prefer_source: bool = True) -> list[Hit]:
+        if not self.chunks:
+            return []
+        if mode == "auto":
+            mode = "hybrid" if "hybrid" in self.modes else "bm25"
+        if mode != "bm25" and mode not in self.modes:
+            raise ValueError(f"mode {mode!r} needs an index built with embeddings (have: {self.modes})")
+        mask = None
+        if path_prefix:
+            prefix = path_prefix.strip("/")
+            mask = np.array([c.path.startswith(prefix) for c in self.chunks])
+        rankings: dict[str, np.ndarray] = {}
+        raw: dict[str, np.ndarray] = {}
+        if mode in ("bm25", "hybrid"):
+            raw["bm25"] = self.bm25.scores(tokenize(query))
+        if mode in ("dense", "hybrid"):
+            q = self._embedder.embed([query], is_query=True)[0]
+            raw["dense"] = self.vectors.astype(np.float32) @ q
+        pool = max(k * 6, 50)
+        prior = self._prior(query) if prefer_source else None
+        for name, scores in raw.items():
+            s = scores.copy()
+            if name == "bm25":
+                s[s <= 0] = -np.inf  # no lexical overlap: not a BM25 candidate
+            if prior is not None:
+                s = np.where(s > 0, s * prior, s / np.maximum(prior, 1e-6))
+            if mask is not None:
+                s[~mask] = -np.inf
+            order = np.argsort(-s)[:pool]
+            rankings[name] = order[np.isfinite(s[order])]
+        if mode != "hybrid":
+            name = mode
+            order = rankings[name][:k]
+            return [Hit(self.chunks[i], float(raw[name][i]), {name: r + 1}) for r, i in enumerate(order)]
+        fused: dict[int, float] = defaultdict(float)
+        ranks: dict[int, dict[str, int]] = defaultdict(dict)
+        for name, order in rankings.items():
+            for r, i in enumerate(order):
+                fused[int(i)] += 1.0 / (60 + r + 1)  # reciprocal rank fusion
+                ranks[int(i)][name] = r + 1
+        best = sorted(fused, key=fused.__getitem__, reverse=True)[:k]
+        return [Hit(self.chunks[i], fused[i], ranks[i]) for i in best]
+
+    def read(self, path: str) -> str | None:
+        """Text of an indexed file (only indexed files are readable through tools)."""
+        if path not in self.files:
+            return None
+        return (self.source.root / path).read_bytes().decode("utf-8", errors="replace")
+
+    def summary(self) -> dict:
+        return {"repo_id": self.source.repo_id, "name": self.source.name, "spec": self.source.spec,
+                "commit": self.source.commit, "url": self.source.url, "built_at": self.built_at,
+                "embedder": self.embedder_name, "modes": self.modes, **self.stats}
+
+
+# ---------------------------------------------------------------------------------- persistence
+def index_dir(settings: Settings, repo_id: str) -> Path:
+    return settings.cache_dir / "indexes" / repo_id
+
+
+def save_index(idx: RepoIndex, settings: Settings) -> Path:
+    d = index_dir(settings, idx.source.repo_id)
+    tmp = d.with_name(d.name + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    s = idx.source
+    meta = {"version": INDEX_VERSION, "source": {"spec": s.spec, "name": s.name, "root": str(s.root),
+            "commit": s.commit, "url": s.url}, "files": idx.files, "embedder": idx.embedder_name,
+            "built_at": idx.built_at, "stats": idx.stats}
+    (tmp / "meta.json").write_text(json.dumps(meta))
+    with (tmp / "chunks.jsonl").open("w", encoding="utf-8") as f:
+        f.writelines(json.dumps(c.to_dict()) + "\n" for c in idx.chunks)
+    with (tmp / "symbols.jsonl").open("w", encoding="utf-8") as f:
+        f.writelines(json.dumps(s.to_dict()) + "\n" for s in idx.symbols)
+    if idx.vectors is not None:
+        np.save(tmp / "vectors.npy", idx.vectors.astype(np.float16))
+    shutil.rmtree(d, ignore_errors=True)
+    tmp.rename(d)
+    return d
+
+
+def load_index(settings: Settings, repo_id: str) -> RepoIndex | None:
+    d = index_dir(settings, repo_id)
+    try:
+        meta = json.loads((d / "meta.json").read_text())
+    except (OSError, ValueError):
+        return None
+    if meta.get("version") != INDEX_VERSION:
+        return None
+    src = meta["source"]
+    source = Source(spec=src["spec"], name=src["name"], root=Path(src["root"]), commit=src["commit"], url=src["url"])
+    if not source.root.exists():  # e.g. serverless /tmp was recycled
+        return None
+    with (d / "chunks.jsonl").open(encoding="utf-8") as f:
+        chunks = [Chunk(**json.loads(line)) for line in f]
+    with (d / "symbols.jsonl").open(encoding="utf-8") as f:
+        symbols = [Symbol(**json.loads(line)) for line in f]
+    vec_path = d / "vectors.npy"
+    vectors = np.load(vec_path) if vec_path.exists() else None
+    return RepoIndex(source, meta["files"], chunks, symbols, vectors, meta["embedder"], meta["built_at"], meta["stats"])
+
+
+def list_indexes(settings: Settings) -> list[dict]:
+    root = settings.cache_dir / "indexes"
+    out = []
+    for d in sorted(root.glob("*")) if root.exists() else []:
+        try:
+            meta = json.loads((d / "meta.json").read_text())
+        except (OSError, ValueError):
+            continue
+        out.append({"repo_id": d.name, "name": meta["source"]["name"], "spec": meta["source"]["spec"],
+                    "commit": meta["source"]["commit"], "embedder": meta["embedder"], **meta["stats"]})
+    return out
+
+
+def delete_index(settings: Settings, repo_id: str) -> bool:
+    d = index_dir(settings, repo_id)
+    if not d.exists():
+        return False
+    shutil.rmtree(d)
+    return True
+
+
+# ------------------------------------------------------------------------------------- building
+def build_index(source: Source, settings: Settings, embedder: Embedder | None = None,
+                previous: RepoIndex | None = None, progress: Progress | None = None) -> RepoIndex:
+    t0 = time.perf_counter()
+    paths = list_files(source, settings)
+    files: dict[str, str] = {}
+    chunks: list[Chunk] = []
+    symbols: list[Symbol] = []
+    langs: Counter[str] = Counter()
+    loc = 0
+    for n, rel in enumerate(paths):
+        if progress and n % 50 == 0:
+            progress("chunking", n, len(paths))
+        try:
+            data = (source.root / rel).read_bytes()
+        except OSError:
+            continue
+        if looks_binary(data):
+            continue
+        files[rel] = hashlib.sha1(data).hexdigest()
+        text = data.decode("utf-8", errors="replace")
+        c, s = chunk_file(rel, text, settings.chunk_lines, settings.chunk_overlap)
+        chunks.extend(c)
+        symbols.extend(s)
+        n_lines = text.count("\n") + 1
+        loc += n_lines
+        if c:
+            langs[c[0].lang] += n_lines
+
+    vectors = None
+    if embedder is not None and chunks:
+        vectors = _embed_incremental(chunks, files, embedder, previous, progress)
+    stats = {"files": len(files), "chunks": len(chunks), "symbols": len(symbols), "lines": loc,
+             "languages": dict(langs.most_common()), "index_seconds": round(time.perf_counter() - t0, 2)}
+    idx = RepoIndex(source, files, chunks, symbols, vectors, embedder.name if vectors is not None else None,
+                    stats=stats)
+    idx.attach_embedder(embedder)
+    return idx
+
+
+def _embed_incremental(chunks, files, embedder, previous, progress) -> np.ndarray:
+    reuse: dict[tuple, np.ndarray] = {}
+    if previous is not None and previous.vectors is not None and previous.embedder_name == embedder.name:
+        for c, v in zip(previous.chunks, previous.vectors):
+            if previous.files.get(c.path) == files.get(c.path):
+                reuse[(c.path, c.start, c.end)] = v
+    todo = [i for i, c in enumerate(chunks) if (c.path, c.start, c.end) not in reuse]
+    out = np.zeros((len(chunks), embedder.dim), dtype=np.float32)
+    for i, c in enumerate(chunks):
+        v = reuse.get((c.path, c.start, c.end))
+        if v is not None:
+            out[i] = v
+    batch = 64
+    for b in range(0, len(todo), batch):
+        if progress:
+            progress("embedding", b, len(todo))
+        ids = todo[b : b + batch]
+        out[ids] = embedder.embed([chunks[i].search_text() for i in ids], is_query=False)
+    return out
+
+
+def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Progress | None = None,
+              embedder: Embedder | None | str = "default") -> RepoIndex:
+    """Load the index for a source spec, building (or incrementally refreshing) it when needed."""
+    norm, name = describe(spec, settings)
+    repo_id = make_repo_id(name, norm)
+    if embedder == "default":
+        embedder = get_embedder(settings)
+    existing = load_index(settings, repo_id)
+    if existing is not None and not refresh:
+        local_moved = existing.source.url is None and _head(existing.source) not in (None, existing.source.commit)
+        if not local_moved:
+            existing.attach_embedder(embedder)
+            return existing
+    source = open_source(spec, settings, refresh=refresh and existing is not None and existing.source.url is not None)
+    idx = build_index(source, settings, embedder, existing, progress)
+    save_index(idx, settings)
+    return idx
+
+
+def _head(source: Source) -> str | None:
+    git_head = source.root / ".git" / "HEAD"
+    if not git_head.exists():
+        return None
+    try:
+        from codeagent.sources import _git
+
+        return _git("rev-parse", "HEAD", cwd=source.root)
+    except Exception:  # noqa: BLE001 - staleness check is best-effort
+        return None

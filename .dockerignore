@@ -1,0 +1,9 @@
+.env
+**/.env
+codeagent/venv
+**/__pycache__
+eval
+tests
+site
+data
+.git
