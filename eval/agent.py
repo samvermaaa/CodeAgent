@@ -64,8 +64,15 @@ def main() -> None:
 
 def _post(url: str, body: dict, timeout: float = 330) -> dict:
     req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL comes from the CLI
-        return json.loads(resp.read())
+    for _ in range(12):  # the server allows 30 questions per 10 minutes: wait out a 429 instead of failing
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL comes from the CLI
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429:
+                raise
+            time.sleep(60)
+    raise TimeoutError("still rate limited after 12 minutes")
 
 
 def run_api(args) -> None:

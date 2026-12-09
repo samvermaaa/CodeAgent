@@ -35,23 +35,26 @@ Full tables, latencies and the BGE runs: [`eval/results/retrieval.md`](eval/resu
 
 ### The agent end to end: does the answer cite the right lines?
 
-The same 50 questions through the full agent (`gemini-3.5-flash-lite`, BM25 retrieval, at most 6 tool
-rounds). 46 were answered; 4 failed on Gemini "503 high demand" errors and are left out of the rates. Latency includes retries on a free-tier key.
+The same 50 questions sent to the live demo at <https://codeagent-self.vercel.app>, which runs
+`nvidia/nemotron-3.5-super-vl-120b-a12b` through NVIDIA's OpenAI-compatible API with BM25 retrieval and at
+most 6 tool rounds. 46 were answered; 4 failed on the client's network (3 dropped connections, 1 timeout)
+and are left out of the rates.
 
 | Metric | Value |
 |---|---|
 | Answer cites a file that holds the answer | 0.935 |
-| Answers with at least one citation | 1.0 |
-| Citations that exist (file and line range) | 0.997 |
-| Citations grounded in lines the agent read | 0.992 |
-| Tool rounds / LLM calls per answer | 3.8 / 4.8 |
-| Latency p50 / p95 | 41.7 s / 165.7 s |
+| Answers with at least one citation | 0.957 |
+| Citations that exist (file and line range) | 0.970 |
+| Citations grounded in lines the agent read | 0.968 |
+| Tool rounds / LLM calls per answer | 3.2 / 4.2 |
+| Latency p50 / p95 | 16.2 s / 44.0 s |
 
 Raw rows: [`eval/results/agent.json`](eval/results/agent.json).
 
 ```bash
 python -m eval.retrieval            # checks out the pinned repos into eval/.repos and runs every config
 python -m eval.agent --embedder none  # end-to-end: answer file recall, citation validity and grounding (needs an LLM key)
+python -m eval.agent --api https://codeagent-self.vercel.app  # the same, against a deployed server and its model
 ```
 
 ## How it works
@@ -141,8 +144,11 @@ docker run -p 8000:8000 -e GEMINI_API_KEY=... codeagent
 ## Deploying the demo site
 
 `site/` is a static page with a live demo that calls `/api/ask/stream`. `api/index.py` serves the
-FastAPI app as a Vercel Python function (see [`vercel.json`](vercel.json)); add `GEMINI_API_KEY` in
-the project's environment variables, or let visitors bring their own key.
+FastAPI app as a Vercel Python function (see [`vercel.json`](vercel.json)). Set the model in the
+project's environment variables, or let visitors bring their own key. The live demo uses NVIDIA:
+`LLM_PROVIDER=openai`, `OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1`,
+`LLM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b` and `OPENAI_API_KEY`. Pick a model that writes
+`path:start-end` citations: several fast models answer well but cite nothing the checker can verify.
 
 ## Development
 
