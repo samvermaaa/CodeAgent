@@ -35,7 +35,7 @@ Full tables, latencies and the BGE runs: [`eval/results/retrieval.md`](eval/resu
 
 ### The agent end to end: does the answer cite the right lines?
 
-The same 50 questions sent to the live demo at <https://codeagent-self.vercel.app>, which runs
+The same 50 questions sent to the live demo at <https://codeagent-app.vercel.app>, which runs
 `nvidia/nemotron-3.5-super-vl-120b-a12b` through NVIDIA's OpenAI-compatible API with BM25 retrieval and at
 most 6 tool rounds. 46 were answered; 4 failed on the client's network (3 dropped connections, 1 timeout)
 and are left out of the rates.
@@ -54,7 +54,7 @@ Raw rows: [`eval/results/agent.json`](eval/results/agent.json).
 ```bash
 python -m eval.retrieval            # checks out the pinned repos into eval/.repos and runs every config
 python -m eval.agent --embedder none  # end-to-end: answer file recall, citation validity and grounding (needs an LLM key)
-python -m eval.agent --api https://codeagent-self.vercel.app  # the same, against a deployed server and its model
+python -m eval.agent --api https://codeagent-app.vercel.app  # the same, against a deployed server and its model
 ```
 
 ## How it works
