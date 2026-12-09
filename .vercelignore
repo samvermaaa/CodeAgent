@@ -1,0 +1,14 @@
+.env
+**/.env
+codeagent/venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+eval/.repos
+eval/.cache
+eval/results/*.json
+data
+chroma_db
+site/.taste-skill
+codeagent-roadmap.md
+.git
