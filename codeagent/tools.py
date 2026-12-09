@@ -10,6 +10,7 @@ answer citations are verified afterwards.
 from __future__ import annotations
 
 import fnmatch
+import inspect
 import re
 from collections import defaultdict
 from typing import Any
@@ -110,9 +111,16 @@ class Toolbox:
         args = args or {}
         if name not in TOOL_NAMES:
             return {"error": f"Unknown tool {name!r}. Available: {sorted(TOOL_NAMES)}"}
+        fn = getattr(self, f"_t_{name}")
+        params = inspect.signature(fn).parameters
         args = {ARG_ALIASES.get(k, k): v for k, v in args.items() if v is not None}
+        # extra arguments a model invents (seen live on read_file) are dropped, not fatal
+        args = {k: v for k, v in args.items() if k in params}
+        missing = [k for k, p in params.items() if p.default is inspect.Parameter.empty and k not in args]
+        if missing:
+            return {"error": f"{name} needs {', '.join(missing)}"}
         try:
-            return getattr(self, f"_t_{name}")(**args)
+            return fn(**args)
         except ToolError as exc:
             return {"error": str(exc)}
         except TypeError as exc:
