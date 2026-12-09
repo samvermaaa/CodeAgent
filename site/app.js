@@ -58,6 +58,12 @@ function render(md, citations) {
   return out.join("");
 }
 
+// The sample question is about cobra: once the repo changes, clear it so it isn't asked of the wrong repo.
+const repoIn = form.elements.repo, qIn = form.elements.q, sampleQ = qIn.defaultValue;
+repoIn.addEventListener("input", () => {
+  if (qIn.value === sampleQ) { qIn.value = ""; qIn.placeholder = "What would you like to know about this repo?"; }
+});
+
 let controller;
 form.addEventListener("submit", async (e) => {
   e.preventDefault();

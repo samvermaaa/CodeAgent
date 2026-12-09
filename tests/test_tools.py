@@ -52,3 +52,9 @@ def test_shortened_argument_names_are_accepted(tb):
     # seen live: a model called read_file(path=..., start=..., end=...)
     r = tb.call("read_file", {"path": "src/auth.py", "start": 10, "end": 12})
     assert "error" not in r and r["start_line"] == 10 and r["end_line"] == 12
+
+
+def test_unknown_arguments_are_dropped_and_missing_ones_named(tb):
+    r = tb.call("read_file", {"path": "src/auth.py", "start_line": 10, "end_line": 12, "max_lines": 50})
+    assert "error" not in r and r["start_line"] == 10
+    assert tb.call("read_file", {"start_line": 1}) == {"error": "read_file needs path"}
