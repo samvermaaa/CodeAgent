@@ -2,7 +2,7 @@
 End-to-end agent benchmark on the same labelled questions (needs an LLM key).
 
     python -m eval.agent --datasets ky cobra founderos --embedder none
-    python -m eval.agent --api https://codeagent-self.vercel.app   # the deployed server, its own model and key
+    python -m eval.agent --api https://codeagent-app.vercel.app   # the deployed server, its own model and key
 
 Per question: does the answer cite a gold file (answer file-recall), are its citations real
 (`path:start-end` exists) and grounded (the agent actually saw those lines), plus latency, tool
