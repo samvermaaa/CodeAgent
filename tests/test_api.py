@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from codeagent import api
-from codeagent.llm import LLMResponse, ScriptedLLM, ToolCall
+from codeagent.llm import LLMResponse, ScriptedLLM, ToolCall, create_llm
 
 
 @pytest.fixture
@@ -69,3 +69,16 @@ def test_rate_limit(client, repo, monkeypatch):
     monkeypatch.setattr(api, "create_llm", lambda s: ScriptedLLM([LLMResponse("ok")] * 5))
     codes = [client.post("/api/ask", json={"source": str(repo), "question": "q"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
+
+
+def test_caller_openai_key_never_goes_to_the_servers_endpoint(settings, monkeypatch):
+    nvidia = "https://integrate.api.nvidia.com/v1"
+    monkeypatch.setenv("OPENAI_BASE_URL", nvidia)  # the SDK falls back to this when base_url is None
+    server = replace(settings, llm_provider="openai", openai_api_key="server-key", openai_base_url=nvidia)
+
+    def target(s):
+        client = create_llm(s)._client
+        return client.base_url.host, client.api_key
+
+    assert target(server.with_llm("openai", "caller-key")) == ("api.openai.com", "caller-key")
+    assert target(server.with_llm("openai", None)) == ("integrate.api.nvidia.com", "server-key")

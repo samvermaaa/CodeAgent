@@ -123,7 +123,7 @@ curl -N localhost:8000/api/ask/stream -H "Content-Type: application/json" \
 | `GET /api/file` | Lines of one indexed file |
 
 Callers can bring their own model key per request with `X-LLM-Provider`, `X-LLM-Key` and
-`X-LLM-Model`. Set `CODEAGENT_API_KEY` to require a bearer token; `/api/ask` is rate limited per client.
+`X-LLM-Model`; a caller's OpenAI key is only ever sent to api.openai.com. Set `CODEAGENT_API_KEY` to require a bearer token; `/api/ask` is rate limited per client.
 
 ### MCP server
 
@@ -155,7 +155,7 @@ project's environment variables, or let visitors bring their own key. The live d
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,mcp,anthropic,local]"
-pytest            # 55 tests, no network or API key needed (a scripted LLM drives the agent tests)
+pytest            # 57 tests, no network or API key needed (a scripted LLM drives the agent tests)
 ruff check codeagent eval tests api
 ```
 

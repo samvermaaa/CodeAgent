@@ -20,6 +20,7 @@ DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-5-5",
 }
+OPENAI_URL = "https://api.openai.com/v1"
 
 
 def _default_cache() -> Path:
@@ -65,6 +66,8 @@ class Settings:
         changes: dict = {"llm_provider": provider, "llm_model": model or ""}
         if api_key:
             changes[f"{provider}_api_key"] = api_key
+            if provider == "openai":  # a caller's key must not go to the server's endpoint (None would: SDK env fallback)
+                changes["openai_base_url"] = OPENAI_URL
         return replace(self, **changes)
 
     @classmethod
