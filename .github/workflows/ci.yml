@@ -4,12 +4,20 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python: ["3.10", "3.12", "3.13"]
+        include:
+          - { os: windows-latest, python: "3.12" }
+          - { os: macos-latest, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,3 +27,29 @@ jobs:
       - run: pip install -e ".[dev,mcp,anthropic]"
       - run: ruff check codeagent eval tests api
       - run: pytest
+
+  package:  # what a user installs, not the checkout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install build twine && python -m build && twine check dist/*
+      - run: |
+          python -m venv /tmp/v && /tmp/v/bin/pip install --quiet dist/*.whl
+          cd /tmp && v/bin/codeagent version
+          v/bin/codeagent search "retry on rate limit" -r "$GITHUB_WORKSPACE"
+      - run: docker build -t codeagent . && docker run --rm codeagent codeagent version
+
+  action:  # the repo's own GitHub Action, without a model key
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with: { files: README.md, static: true }
+      - id: bad
+        continue-on-error: true
+        uses: ./
+        with: { text: "The retry loop lives in `codeagent/nowhere.py:900`.", static: true }
+      - if: steps.bad.outcome != 'failure'
+        run: echo "::error::a citation that does not exist should fail the job" && exit 1

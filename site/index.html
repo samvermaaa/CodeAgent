@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CodeAgent: a code agent that answers questions about any repository</title>
-<meta name="description" content="Open-source agent that reads a GitHub repo or local folder, answers in plain English and cites every claim as a file and line range it checked. MIT licensed.">
+<title>CodeAgent: check what AI says about your code</title>
+<meta name="description" content="Paste an AI answer, a README or a pull request. CodeAgent checks every statement against the repo and shows the lines of code that decide it. Open source, MIT.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="CodeAgent: answers about any codebase, with line citations">
-<meta property="og:description" content="Point it at a repo, ask a question, get an answer that cites the exact lines.">
-<meta property="og:image" content="share.jpg">
+<meta property="og:title" content="CodeAgent: is what the AI said about your code true?">
+<meta property="og:description" content="Checks every statement in an AI answer, README or pull request against the code.">
+<meta property="og:url" content="https://codeagent-app.vercel.app/">
+<meta property="og:image" content="https://codeagent-app.vercel.app/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -72,14 +75,14 @@
         <div class="nav__menu">
           <div class="wrap grid">
             <div class="menu-col span-3">
-              <p class="t-label">Ask</p>
-              <a href="#demo">Live demo<span>Ask a public GitHub repo</span></a>
-              <a href="#how">How it answers<span>Search, read, check citations</span></a>
+              <p class="t-label">Try it</p>
+              <a href="#demo">Live demo<span>Check an answer or ask a repo</span></a>
+              <a href="#how">How it checks<span>Evidence, a quote, a second look</span></a>
             </div>
             <div class="menu-col span-3">
               <p class="t-label">Run it</p>
-              <a href="#surfaces">Command line<span>Index and ask from a terminal</span></a>
-              <a href="#surfaces">HTTP API and MCP<span>Plug it into your editor</span></a>
+              <a href="#surfaces">Command line<span>Check, ask and search from a terminal</span></a>
+              <a href="#surfaces">HTTP API and MCP<span>Let your editor check itself</span></a>
               <a href="#surfaces">Repo audit<span>Secrets, risky calls, complexity</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#benchmarks">
@@ -97,7 +100,7 @@
       <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
     </nav>
     <div class="nav__actions">
-      <a class="btn btn--primary" href="#demo">Ask a repo</a>
+      <a class="btn btn--primary" href="#demo">Check an answer</a>
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -109,29 +112,29 @@
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text">
       <div class="hero__c">
-        <a class="pill" href="#benchmarks"><span>Version 2</span><span class="muted">Seven languages, checked citations</span></a>
-        <h1 id="hero-h">A code agent for any codebase</h1>
-        <p class="hero__lead">Point it at a GitHub repo or a folder and ask in plain English. Every answer cites the lines it read.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="#demo">Ask a repo</a><a class="btn btn--secondary" href="#benchmarks">See the benchmarks</a></div>
+        <a class="pill" href="#benchmarks"><span>Version 3</span><span class="muted">Every statement checked against the code</span></a>
+        <h1 id="hero-h">Is what the AI said about your code true?</h1>
+        <p class="hero__lead">Paste an AI answer, a README or a pull request. CodeAgent checks each statement against the repo and shows the lines that decide it.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#demo">Check an answer</a><a class="btn btn--secondary" href="#benchmarks">See the benchmarks</a></div>
       </div>
-      <div class="hero__window" data-fx="painterly-landscape" data-fx-seed="7" role="img" aria-label="CodeAgent answering how cobra generates its bash completion script, citing bash_completionsV2.go lines 469 to 484">
+      <div class="hero__window" data-fx="painterly-landscape" data-fx-seed="7" role="img" aria-label="CodeAgent finds a false statement about cobra: the default Levenshtein distance is 2, not 3, set in command.go line 786">
         <div class="ly-piece d-win" aria-hidden="true">
           <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span><b>spf13/cobra</b> &nbsp;64 files, 614 symbols</span><span class="sp"></span><span>main</span></div>
           <div class="d-win__body">
             <div class="d-side">
               <span class="d-side__label">Trace</span>
-              <span class="is-on"><i></i>search_code</span>
-              <span><i></i>read_file</span>
-              <span><i></i>read_file</span>
+              <span class="is-on"><i></i>evidence</span>
+              <span><i></i>judge</span>
+              <span><i></i>second look</span>
               <span class="d-side__label">Repos</span>
               <span><i></i>spf13/cobra</span>
               <span><i></i>sindresorhus/ky</span>
             </div>
             <div class="d-chat" data-ly-steps="900">
-              <div class="d-msg d-msg--me">How is the bash completion script generated?</div>
-              <div class="d-tool" data-step>One search, two file reads</div>
-              <div class="d-msg d-msg--bot" data-step>Call <code>GenBashCompletionV2</code> on the root command. <cite>bash_completionsV2.go:469-484</cite></div>
-              <div class="acts" data-step><span>5 of 5 citations found in the files</span></div>
+              <div class="d-msg d-msg--me">Cobra suggests similar commands, using a Levenshtein distance of 3 by default.</div>
+              <div class="d-tool" data-step>Looks up where the distance is set</div>
+              <div class="d-msg d-msg--bot" data-step>Contradicted. The default is 2: <code>c.SuggestionsMinimumDistance = 2</code> <cite>command.go:786</cite></div>
+              <div class="acts" data-step><span>Checked twice before it is called false</span></div>
             </div>
           </div>
         </div>
@@ -142,8 +145,8 @@
   <section class="section" id="demo" style="--hm: 2" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="grid grid--top">
-        <h2 class="span-5" id="demo-h">Ask about a repo, or check what an AI said about it</h2>
-        <p class="span-6 start-7 lead-ink">Ask, and the agent reads the code, answers, then checks its own answer line by line. Or paste an answer from ChatGPT, Claude or a README and see which statements the code contradicts. <a class="link" href="#faq">Bring your own model key</a></p>
+        <h2 class="span-5" id="demo-h">Check what an AI said about a repo, or ask it yourself</h2>
+        <p class="span-6 start-7 lead-ink">Paste an answer from ChatGPT, Claude or a README and see which statements the code contradicts. Or ask a question: the agent reads the code, answers, then checks its own answer the same way. <a class="link" href="#faq">Bring your own model key</a></p>
       </div>
       <div class="ui app fill" data-ui-pause-host>
         <div class="app__pane app__pane--list">
@@ -152,7 +155,7 @@
               <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="ui-win__crumb" id="trace-crumb">Trace <i>/</i> <b>spf13/cobra</b></span>
               <span class="ui-spacer"></span>
-              <span class="ui-meta" id="trace-meta">3 tool calls</span>
+              <span class="ui-meta" id="trace-meta">3 statements</span>
             </div>
             <div class="ui-win__body">
               <nav class="ui-win__side" aria-hidden="true">
@@ -164,11 +167,8 @@
               </nav>
               <div class="ui-win__main">
                 <div class="ui-win__cols" aria-hidden="true"><span>Tool</span><span>What it did</span><span>Status</span></div>
-                <ul class="ui-win__rows" id="trace" aria-live="polite">
-                  <li class="ui-win__row"><span class="ui-avatar" data-tone="1">S</span><span class="ui-win__who">search_code</span><span class="ui-win__sub">"bash completion script"</span><span class="ui-win__st is-done">Done</span></li>
-                  <li class="ui-win__row"><span class="ui-avatar" data-tone="3">R</span><span class="ui-win__who">read_file</span><span class="ui-win__sub">opened a file the search found</span><span class="ui-win__st is-done">Done</span></li>
-                  <li class="ui-win__row"><span class="ui-avatar" data-tone="3">R</span><span class="ui-win__who">read_file</span><span class="ui-win__sub">opened a second file</span><span class="ui-win__st is-done">Done</span></li>
-                  <li class="ui-win__row"><span class="ui-avatar" data-tone="4">V</span><span class="ui-win__who">verify</span><span class="ui-win__sub">5 citations, all found in the files</span><span class="ui-win__st is-done">Done</span></li>
+                <ul class="ui-win__rows" id="trace">
+                  <li class="ui-win__row"><span class="ui-avatar" data-tone="4">V</span><span class="ui-win__who">verify</span><span class="ui-win__sub">2 supported, 1 contradicted</span><span class="ui-win__st is-done">Done</span></li>
                 </ul>
               </div>
             </div>
@@ -177,14 +177,14 @@
         <div class="app__pane app__pane--open">
           <form class="ask" id="ask" autocomplete="off">
             <fieldset class="ask__mode"><legend class="sr">What to do</legend>
-              <label><input type="radio" name="mode" value="ask" checked><span>Ask a question</span></label>
-              <label><input type="radio" name="mode" value="verify"><span>Check an answer</span></label>
+              <label><input type="radio" name="mode" value="verify" checked><span>Check an answer</span></label>
+              <label><input type="radio" name="mode" value="ask"><span>Ask a question</span></label>
             </fieldset>
             <div class="ask__row">
               <label class="ask__field ask__field--repo"><span>Repo</span><input name="repo" value="spf13/cobra" required maxlength="200" spellcheck="false" aria-label="GitHub repo, as owner/name or a URL"></label>
-              <label class="ask__field ask__field--q" data-for="ask"><span>Question</span><input name="q" value="How is the bash completion script generated?" required maxlength="500" aria-label="Your question"></label>
-              <label class="ask__field ask__field--text" data-for="verify" hidden><span>What the AI said about this repo</span><textarea name="text" rows="4" maxlength="20000" aria-label="Text to check">When a user mistypes a command, cobra suggests similar ones, using a Levenshtein distance of 3 by default. Prefix matching of commands is off by default. `MaximumNArgs(n)` returns an error when more than n arguments are passed.</textarea></label>
-              <button class="btn btn--primary ask__go" type="submit">Ask</button>
+              <label class="ask__field ask__field--q" data-for="ask" hidden><span>Question</span><input name="q" value="How is the bash completion script generated?" maxlength="500" aria-label="Your question"></label>
+              <label class="ask__field ask__field--text" data-for="verify"><span>What the AI said about this repo</span><textarea name="text" rows="4" maxlength="20000" aria-label="Text to check">When a user mistypes a command, cobra suggests similar ones, using a Levenshtein distance of 3 by default. Prefix matching of commands is off by default. `MaximumNArgs(n)` returns an error when more than n arguments are passed.</textarea></label>
+              <button class="btn btn--primary ask__go" type="submit">Check</button>
             </div>
             <details class="ask__key">
               <summary>Use your own model key</summary>
@@ -195,11 +195,13 @@
             </details>
           </form>
           <div class="answer" id="answer" aria-live="polite">
-            <p class="answer__status" id="status">A real answer, cited against cobra at commit adbc881</p>
+            <p class="answer__status" id="status">A real check of the text above, against cobra at commit 27be414</p>
             <div class="answer__body" id="answer-body">
-              <p>Cobra builds the bash script in Go and writes it out. Version 2 is the one to use: call <code>GenBashCompletionV2(w, includeDesc)</code> or <code>GenBashCompletionFileV2(filename, includeDesc)</code> on the root command <a class="cite" href="https://github.com/spf13/cobra/blob/adbc8813901bba65827259daa8e22ff94ec1f30e/bash_completionsV2.go#L469-L484">bash_completionsV2.go:469-484</a>. The older version 1 is still there as <code>GenBashCompletion</code> <a class="cite" href="https://github.com/spf13/cobra/blob/adbc8813901bba65827259daa8e22ff94ec1f30e/bash_completions.go#L682-L709">bash_completions.go:682-709</a>.</p>
-              <p>Every app also gets a built-in <code>completion bash</code> command, added by <code>InitDefaultCompletionCmd</code>, that calls the V2 generator <a class="cite" href="https://github.com/spf13/cobra/blob/adbc8813901bba65827259daa8e22ff94ec1f30e/completions.go#L795-L854">completions.go:795-854</a>.</p>
-              <p>The script itself is thin: on each Tab it runs your program with the hidden <code>__complete</code> command and the words typed so far, and prints what comes back <a class="cite" href="https://github.com/spf13/cobra/blob/adbc8813901bba65827259daa8e22ff94ec1f30e/bash_completionsV2.go#L56-L96">bash_completionsV2.go:56-96</a>.</p>
+              <ul class="claims">
+                <li class="claim is-contradicted"><b class="claim__v">Contradicted by the code</b><p>When a user mistypes a command, cobra suggests similar ones, using a Levenshtein distance of 3 by default.</p><p class="claim__why">When a user mistypes a command, Cobra suggests similar ones, using a Levenshtein distance of 2 by default. <a class="cite" href="https://github.com/spf13/cobra/blob/27be41434d8149d6d08273b751ec070ad9bf6479/command.go#L786" target="_blank" rel="noopener">command.go:786</a></p></li>
+                <li class="claim is-supported"><b class="claim__v">Shown by the code</b><p>Prefix matching of commands is off by default.</p><p class="claim__why"><a class="cite" href="https://github.com/spf13/cobra/blob/27be41434d8149d6d08273b751ec070ad9bf6479/cobra.go#L46" target="_blank" rel="noopener">cobra.go:46</a></p></li>
+                <li class="claim is-supported"><b class="claim__v">Shown by the code</b><p><code>MaximumNArgs(n)</code> returns an error when more than n arguments are passed.</p><p class="claim__why"><a class="cite" href="https://github.com/spf13/cobra/blob/27be41434d8149d6d08273b751ec070ad9bf6479/args.go#L99" target="_blank" rel="noopener">args.go:99</a></p></li>
+              </ul>
             </div>
           </div>
         </div>
@@ -211,25 +213,25 @@
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-6">
-          <h2 id="how-h">The agent loop and its citation check</h2>
-          <p class="t-lead">The model gets seven tools over an index of the repo. It searches, opens files and follows symbols until it can answer, within a step budget. Then every <code>path:line</code> it wrote is checked against the files.</p>
+          <h2 id="how-h">How a statement about code is checked</h2>
+          <p class="t-lead">CodeAgent splits the text into statements and gathers the code behind each one: the lines it cites, definitions, callers and defaults. A model judges them, but its word alone is not enough.</p>
           <ul class="facts">
-            <li>Parses Python, JavaScript, TypeScript, TSX, Go, Rust and Java by symbol</li>
-            <li>Keyword and embedding search, fused and ranked source-first</li>
-            <li>A citation counts only if the agent read those lines</li>
+            <li>A verdict needs a quote that is really in the repo. Comments do not count</li>
+            <li>Calling something false takes a second look with search tools</li>
+            <li>Python, JavaScript, TypeScript, TSX, Go, Rust and Java are read by syntax tree</li>
           </ul>
-          <a class="link" href="#benchmarks">See how well it retrieves</a>
+          <a class="link" href="#benchmarks">See how often it is right</a>
         </div>
         <div class="frame frame--split span-6 start-7">
-          <div class="dg" data-dg-still data-diagram='{"layout":"lanes","alt":"Your question goes to the agent loop, which searches the index, reads the files and checks each citation.","input":{"label":"Question","icon":"ui:message-square","sub":"spf13/cobra"},"core":{"label":"Agent","icon":"ui:bot"},"pulse":"none","lanes":[{"label":"Search","icon":"ui:search","done":true,"sub":"940 chunks"},{"label":"Read","icon":"ui:file-code","done":true,"sub":"2 reads"},{"label":"Check","icon":"ui:file-check","done":true,"sub":"5 of 5 found"}]}'></div>
+          <div class="dg" data-dg-still data-diagram='{"layout":"lanes","alt":"A statement goes to a judge, which works from evidence in the code, must quote a line that exists, and takes a second look before calling anything false.","input":{"label":"Statement","icon":"ui:message-square","sub":"from any AI"},"core":{"label":"Judge","icon":"ui:bot"},"pulse":"none","lanes":[{"label":"Evidence","icon":"ui:search","done":true,"sub":"code, callers"},{"label":"Proof","icon":"ui:file-code","done":true,"sub":"a real quote"},{"label":"Second look","icon":"ui:file-check","done":true,"sub":"before \"false\""}]}'></div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section statement" id="statement" data-moment="word-highlight" aria-label="Why citations">
+  <section class="section statement" id="statement" data-moment="word-highlight" aria-label="Why check">
     <div class="wrap">
-      <p class="mo-wh__text">An answer about code is only worth something if you can check it. So CodeAgent cites every claim as a file and line range, then opens those files and confirms the lines exist and that it <strong>read them first</strong>.</p>
+      <p class="mo-wh__text">An AI answer about code sounds the same whether it is right or wrong. So CodeAgent calls a statement true only when it can quote <strong>the code that proves it</strong>.</p>
     </div>
   </section>
 
@@ -237,12 +239,12 @@
     <div class="wrap">
       <div class="group">
         <div class="section-head">
-          <h2 id="surfaces-h">Four ways to run the agent on a codebase. <span class="muted">All four read the same index.</span></h2>
+          <h2 id="surfaces-h">Four ways to run it on a codebase. <span class="muted">All four read the same index.</span></h2>
         </div>
         <div class="grid">
           <article class="card card--row card--open span-6">
-            <h3>The agent from your terminal</h3>
-            <p>Index a repo once, then ask, search or chat. Re-indexing embeds only the files that changed.</p>
+            <h3>From your terminal, or in CI</h3>
+            <p><code>codeagent verify README.md</code> tells you what is no longer true. A GitHub Action runs the same check on every pull request.</p>
             <div class="panel">
               <div class="stage"><div class="at-rise fit" style="--fit-max:440px;--ax:max(32px, 50% - 220px);--ay:36px;--ay-sm:20px" data-ui-loop>
                 <div class="ui ui-panel ui-term" data-ui="terminal-run">
@@ -272,8 +274,8 @@
             </div>
           </article>
           <article class="card card--row card--open span-6">
-            <h3>The agent over HTTP</h3>
-            <p>A FastAPI server streams the agent's steps as server-sent events. Callers can pass their own model key per request.</p>
+            <h3>Over HTTP</h3>
+            <p>A FastAPI server streams each verdict as it is ready. Callers can pass their own model key per request.</p>
             <div class="panel">
               <div class="stage stage--fade-b"><div class="at-rise fit to-edge" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:48px;--ay-sm:24px">
                 <div class="ui ui-panel ui-search" data-ui="search">
@@ -293,8 +295,8 @@
       </div>
       <div class="grid">
         <article class="card card--row card--open span-6">
-          <h3>The agent inside your editor</h3>
-          <p>An MCP server exposes search, read and ask to any MCP client, so your editor's agent can query the index.</p>
+          <h3>Inside your editor</h3>
+          <p>An MCP server gives your assistant a <code>verify_answer</code> tool, so it can check itself before it answers. No extra key needed.</p>
           <div class="panel">
             <div class="dg" data-diagram='{"layout":"hub","alt":"The CodeAgent MCP server connects to editors and agents that speak MCP.","center":{"label":"CodeAgent MCP","icon":"ui:server"},"spokes":[{"label":"Claude Code","icon":"claude"},{"label":"Cursor","icon":"cursor"},{"label":"VS Code","icon":"visual-studio-code"},{"label":"Any MCP client","icon":"ui:layers"}]}'></div>
           </div>
@@ -363,17 +365,17 @@
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-5">
-          <h2 id="faq-h">Questions about the agent</h2>
+          <h2 id="faq-h">Questions about CodeAgent</h2>
           <p class="lead-ink">The things people ask before they point it at their code.</p>
           <div class="providers" aria-label="Works with Gemini, Anthropic and OpenAI models"><img data-icon="gemini" src="assets/icons/gemini.svg" alt="Gemini" width="40" height="40"><img data-icon="anthropic" src="assets/icons/anthropic.svg" alt="Anthropic" width="40" height="40"><img data-icon="openai" src="assets/icons/openai.svg" alt="OpenAI" width="40" height="40"></div>
           <a class="link" href="#contact">Get the source</a>
         </div>
         <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Is the agent free?</h3><p>Yes. The code is MIT licensed. You pay only your model provider, and the demo above can run on your own key.</p></div>
-          <div class="faq__item"><h3>Which models does the agent use?</h3><p>Gemini, Anthropic or any OpenAI-compatible endpoint. Pick one with an environment variable or per request.</p></div>
-          <div class="faq__item"><h3>Does my codebase leave my machine?</h3><p>Run locally, only the snippets the agent reads go to the model you chose. The hosted demo fetches public GitHub repos only.</p></div>
-          <div class="faq__item"><h3>Can the agent read private repos?</h3><p>Yes, from the command line: it indexes any folder or any repo your git credentials can clone.</p></div>
-          <div class="faq__item"><h3>What does the agent do with a wrong citation?</h3><p>It is marked. Each citation is flagged as found or not found in the files, and as read or not read by the agent.</p></div>
+          <div class="faq__item"><h3>Is it free?</h3><p>Yes. The code is MIT licensed. You pay only your model provider, and the demo above can run on your own key.</p></div>
+          <div class="faq__item"><h3>Can it be wrong?</h3><p>Yes. The benchmark shows how often. Every verdict comes with the code that decided it, so you can check it in one click.</p></div>
+          <div class="faq__item"><h3>What does "unproven" mean?</h3><p>No code was found that settles the statement. It may still be true, for example a claim about speed or history.</p></div>
+          <div class="faq__item"><h3>Which models does it use?</h3><p>Gemini, Anthropic or any OpenAI-compatible endpoint, including a local one. Inside an MCP client it can use that client's model.</p></div>
+          <div class="faq__item"><h3>Does my code leave my machine?</h3><p>Run locally, only the snippets needed to judge a statement go to the model you chose. The hosted demo fetches public repos only.</p></div>
         </div>
       </div>
     </div>
@@ -384,19 +386,19 @@
   <div class="wrap">
     <div class="closing__cta close--word">
       <div class="section-head--split">
-        <div><h2 id="close-h">Ask the agent about your codebase</h2><p class="t-lead">Free and open source. Bring a model key or use the demo's.</p></div>
-        <a class="btn btn--primary" href="#demo">Ask a repo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+        <div><h2 id="close-h">Check the last thing an AI told you about your code</h2><p class="t-lead">Free and open source. Bring a model key or use the demo's.</p></div>
+        <a class="btn btn--primary" href="#demo">Check an answer<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
       </div>
       <p class="close__word" aria-hidden="true">CodeAgent</p>
     </div>
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <p class="footer__lede">Cited answers about any codebase.</p>
+          <p class="footer__lede">Checked statements about any codebase.</p>
         </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#demo">Live demo</a></li><li><a href="#surfaces">Command line</a></li><li><a href="#surfaces">API and MCP</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>How it works</h3><ul><li><a href="#how">Agent loop</a></li><li><a href="#statement">Citations</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Benchmarks</h3><ul><li><a href="#benchmarks">Retrieval</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>How it works</h3><ul><li><a href="#how">The check</a></li><li><a href="#statement">Why proof</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Benchmarks</h3><ul><li><a href="#benchmarks">Claims</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Questions</h3><ul><li><a href="#faq">Answers</a></li><li><a href="https://github.com/samvermaaa/CodeAgent">Source on GitHub</a></li></ul></div>
       </div>
       <div class="footer__legal">

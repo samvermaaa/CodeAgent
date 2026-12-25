@@ -1,4 +1,4 @@
-// Live demo: POST /api/ask/stream and render its server-sent events into the app frame.
+// Live demo: POST /api/verify/stream or /api/ask/stream and render its server-sent events into the app frame.
 const $ = (s) => document.querySelector(s);
 const form = $("#ask"), trace = $("#trace"), statusEl = $("#status"), body = $("#answer-body");
 const crumb = $("#trace-crumb b"), meta = $("#trace-meta");

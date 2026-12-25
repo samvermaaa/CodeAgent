@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "codeagent"
-version = "2.0.0"
-description = "Agentic RAG over any codebase: hybrid code search, a LangGraph tool-use agent with verified citations, and a static health report. CLI, API and MCP server."
+version = "3.0.0"
+description = "Check whether what an AI answer, README or pull request says about your code is true. Also a cited code question agent. CLI, API, MCP server and GitHub Action."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "Sam Verma" }]
-keywords = ["rag", "agents", "langgraph", "code-search", "tree-sitter", "mcp", "llm"]
+keywords = ["hallucination", "fact-checking", "llm", "code-search", "documentation", "mcp", "tree-sitter", "rag"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Software Development :: Quality Assurance",
@@ -48,7 +48,9 @@ all = ["codeagent[local,anthropic,mcp,dev]"]
 codeagent = "codeagent.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/samvermaaa/CodeAgent"
+Homepage = "https://codeagent-app.vercel.app"
+Source = "https://github.com/samvermaaa/CodeAgent"
+Changelog = "https://github.com/samvermaaa/CodeAgent/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["codeagent"]

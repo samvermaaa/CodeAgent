@@ -133,3 +133,13 @@ main > :is(section, .section):not(.hero, .section--hero) > :is(.wrap, .container
 .claim.is-contradicted .claim__v { color: #a3271b; }
 .claim.is-miscited .claim__v { color: #7a4b00; }
 .claim .cite { white-space: normal; overflow-wrap: anywhere; }
+
+/* below desktop the form and result come first and grow with their content; the trace follows, only as tall as it needs */
+@media (max-width: 1023px) {
+  #demo .app { height: auto; min-height: 0; grid-template-rows: none; }
+  #demo .app > .app__pane--open { order: -1; }
+  #demo .app > .app__pane--open { border-top: 0; }
+  #demo .app > .app__pane--list { max-height: 300px; min-height: 0; border-top: 1px solid var(--u-line); }
+  #demo .answer { min-height: 200px; max-height: 70svh; }
+}
+@media (max-width: 639px) { .hero .pill .muted { display: none; } }
