@@ -99,13 +99,12 @@ def build_server(default_repo: str | None = None):
 
 def _verify(text: str, index: RepoIndex) -> str:
     from codeagent import verify as V
-    from codeagent.claims import extract_claims
     from codeagent.llm import create_llm
 
     try:
         llm = create_llm(get_settings())
     except (ValueError, ImportError):  # no key: hand the evidence and the rules to the client's own model
-        claims = extract_claims(text)
+        claims = V.checkable(text, index)
         packs = "\n\n".join(V.Pack(c, index).render() for c in claims[:MAX_PACKS])
         more = f"\n\n{len(claims) - MAX_PACKS} more statements were left out; send them separately." if len(claims) > MAX_PACKS else ""
         return (f"No model key is configured, so judge each statement yourself from this evidence.\n\n{V.RULES}\n\n"

@@ -103,7 +103,7 @@ def test_a_comment_does_not_become_proof_next_to_a_real_line(repo, second):
     ("`validate_token` is nowhere in the repo.", True),
     ("`validate_token` is not currently being used.", True),
     ("`validate_token` was deprecated and later removed.", None),
-    ("`validate_token` (removed in v2) is gone.", True),
+    ("`validate_token` (removed in v2) is gone.", None),
     ("The PR removes `validate_token`.", True),
     ("Removed `validate_token`, which was dead code.", True),
     ("No code calls `validate_token`.", True),

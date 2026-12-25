@@ -41,6 +41,7 @@ def run(api: str) -> tuple[bool, str]:
                         done, counts = True, (ev.get("check") or {}).get("counts")
     except httpx.HTTPError as exc:
         problem = type(exc).__name__
+    problem = " ".join(problem.split())
     return done, (f"{'done' if done else problem}, {events} events, last byte after {last - t0:.0f} s, "
                   f"longest silence {gap:.0f} s, verdicts {counts}")
 

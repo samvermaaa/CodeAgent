@@ -226,43 +226,48 @@ _FILE_NAME = re.compile(r"\.(?:py|js|jsx|mjs|cjs|ts|tsx|go|rs|java|md|json|toml|
 _RARE_FILE = re.compile(r"\.(?:cxx|hh|kts|cs|fs|vb|scala|clj|exs?|erl|hs|ml|lua|r|jl|dart|pl|pm|m|mm|zig|nim|vue|svelte|astro|sass|"
                         r"less|htm|bash|zsh|fish|ps1|bat|cmd|gradle|groovy|tf|tfvars|proto|graphql|gql|prisma|ipynb|csv|tsv|mdx|"
                         r"adoc|properties|mod|sum|cmake|mk|pyi|pyx|mts|cts|sol|s|asm|ejs|erb|hbs|j2|tpl|cshtml|razor|svg|jsonc|"
-                        r"json5|jsonl|patch|diff|log|service|dockerfile)$", re.IGNORECASE)
+                        r"json5|jsonl|patch|diff|dockerfile)$", re.IGNORECASE)
 _NEGATIVE = re.compile(r"\b(no|not|never|nothing|none|nowhere|without|absent|missing|remov\w+|lacks?|cannot)\b|n't\b", re.IGNORECASE)
-_USE = (r"(?:us(?:e|es|ed|ing)|call(?:s|ed)?|defin(?:e|es|ed)|declar(?:e|es|ed)|exist(?:s|ed)?|appears?|contain(?:s|ed)?|hav(?:e|ing)|"
-        r"has|includ(?:e|es|ed)|import(?:s|ed)?|referenc(?:e|es|ed)|export(?:s|ed)?|provid(?:e|es|ed)|expos(?:e|es|ed)|ship(?:s|ped)?|"
-        r"implement(?:s|ed)?|present|found|invok(?:e|es|ed)|mention(?:s|ed)?|need(?:s|ed)?|part)")
-_NOT = r"(?:not|never|no longer|nowhere|cannot|\w+n't)"
-_NOUN = r"(?:function|method|class|helper|hook|option|flag|variable|constant|module|parameter|setting|endpoint|type|command|field|key)"
-_GONE = re.compile(r"\b(?:unused|dead|gone|missing|absent|undefined|undeclared|removed|dropped|deleted|unreferenced)\b", re.IGNORECASE)
-_IS = r"(?:is|are|was|were|has|have|had|been|being|got|does|do|did)"
-_DENIED_BEFORE = re.compile(  # what comes right before the name
-    rf"\b(?:no|zero)(?: such)? $|\b(?:no|zero) (?:\w+ ){{0,3}}(?:{_USE}|{_NOUN}|named|of|to) (?:the |an? |any )?$"
-    rf"|\b(?:nothing|nobody|no one|none)\b.*\b(?:{_USE}|of|to) (?:the |an? |any )?$|\blacks? (?:the |an? |any )?$"
-    rf"|\b{_NOT} (?:\w+ )?{_USE} (?:the |an? |any )?(?:{_NOUN} )?$"
-    r"|^\W*(?:(?:this|the|my) \w+ |we |i |it )?(?:remov|delet|dropp?)(?:e|es|ed|s)? (?:the |unused |dead |old )*$", re.IGNORECASE)
-_DENIED_AFTER = re.compile(  # what comes right after it
-    rf"\W*(?:{_NOUN} )?(?:{_IS} )*(?:{_NOT} (?:\w+ )?(?:being )?{_USE}\b|{_NOT} (?:in|part of|anywhere in) (?:the|this) (?:code|repo|project)\w*"
-    r"|(?:\w+ )?(?:unused|dead|gone|missing|absent|undefined|undeclared|removed|dropped|deleted|unreferenced)\b"
-    r"|(?:no|zero) (?:calls?|callers?|uses?|usages?|references?|definition)\b)", re.IGNORECASE)
-_PLAIN_VERB = re.compile(rf"\W?\s*(?:{_NOUN} )?(?:never |always |also |only |\w+ly )?(?!{_IS}\b|{_NOT}\b|{_USE}\b|and\b|or\b)[a-z]+(?:s|ed)\b", re.IGNORECASE)
+_NOT = r"(?:not|never|no longer|cannot|\w+n't)"
+_NOUN = r"(?:functions?|methods?|class(?:es)?|helpers?|hooks?|options?|flags?|variables?|constants?|modules?|parameters?|settings?|" \
+        r"endpoints?|types?|commands?|fields?|keys?)"
+_WORD = r"(?!(?:when|if|before|after|until|unless|and|or|to|in|on|with|from|for|by|as|at|that|which|while|because|so|than|is|are|was|were)\b)[\w-]+"
+_IS = r"(?:is|are|was|were|has|have|had|been|be|being|got|does|do|did|can|could)"
+_GONE = r"(?:unused|dead|gone|missing|absent|undefined|undeclared|removed|dropped|deleted|unreferenced)"
+_USES = r"(?:uses?|using|calls?|calling|defines?|declares?|contains?|includes?|imports?|references?|exports?|provides?|implements?|invokes?|mentions?)"
+_USED = r"(?:used|called|defined|declared|imported|referenced|exported|implemented|invoked|mentioned|found|present|exists?|appears?)"
+_DENIED_BEFORE = re.compile(  # "there is no public X", "nothing calls X", "does not define X", "this PR removes X"
+    rf"(?:\bis|\bare|\bwas|\bwere|\bhas|\bhave) (?:no|zero) (?:{_WORD} ){{0,2}}$|^\W*(?:no|zero) (?:such )?$"
+    rf"|\b(?:nothing|nobody|no one|no {_WORD}) (?:{_WORD} |in |of ){{0,4}}{_USES} (?:{_WORD} ){{0,2}}$|\b(?:no|zero) (?:uses?|calls?|references?) (?:of|to) $"
+    rf"|\b(?:does|do|did) not (?:\w+ )?{_USES} (?:{_WORD} ){{0,2}}$|\b(?:doesn't|don't|didn't|never) {_USES} (?:{_WORD} ){{0,2}}$"
+    r"|^\W*(?:(?:this|the) (?:pr|commit|change|patch|pull request) |we |i )?(?:removed?|deleted?|dropped)(?: (?:the|unused|dead|old))* $"
+    r"|^\W*(?:this|the) (?:pr|commit|change|patch|pull request) (?:removes|deletes|drops) (?:(?:the|unused|dead|old) )*$", re.IGNORECASE)
+_DENIED_AFTER = re.compile(  # "X is never used", "X settings do not exist", "X is not in the code", "X was dropped", "X has no callers"
+    rf"\W*(?:{_NOUN} )?(?:(?:{_IS} )*{_NOT} (?:\w+ly )?(?:be |being )?{_USED}\b(?! (?:when|if|until|unless|before|after|by|with|for)\b)"
+    rf"|(?:{_IS} )+(?:(?:not|no longer) (?:in|part of|anywhere in)|nowhere in) (?:the|this) (?:code|repo|project)\w*"
+    rf"|(?:{_IS} )+(?:\w+ly )?{_GONE}\b(?! (?:when|if|until|unless|before|after|by|with|for)\b)"
+    r"|has (?:no|zero) (?:callers?|uses?|usages?|references?|definition)\b)", re.IGNORECASE)
+_DOUBT = re.compile(rf"\b(?:no|not|never|nothing|none|neither|nor|nowhere|without|lacks?|cannot|remov\w+|{_GONE})\b|n't\b", re.IGNORECASE)
+_PLAIN_VERB = re.compile(rf"\W?\s*(?:{_NOUN} )?(?:never |always |also |only |\w+ly )?(?!(?:{_IS}|{_NOT}|{_USED}|{_NOUN}|and|or)\b)[a-z]+s\b"
+                         rf"(?! (?:{_IS}|{_NOT})\b)", re.IGNORECASE)
 
 
 def _denies(said: str, name: str) -> bool | None:
-    """Does the sentence say that `name` does not exist or is not used? None when that is not clear.
+    """Does the sentence say that `name` does not exist or is not used? None when the wording is not one of the plain ones.
 
-    "`refresh_token` never expires" says it exists; "nothing calls `refresh_token`" and "`refresh_token` was dropped" do not."""
-    said = said.replace("`", "").replace("*", "")
+    "`refresh_token` never expires" says it exists; "nothing calls `refresh_token`" and "`refresh_token` was dropped" do not.
+    None keeps the missing name from settling anything, so when in doubt the verdict is "unproven"."""
+    said = " ".join(said.replace("`", "").replace("*", "").replace("\u2019", "'").split())
     m = re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", said)
     if m is None:
         return None
-    before, after = re.split(r"[,;:.]\s", said[:m.start()])[-1], re.split(r"[,;:.](?:\s|$)", said[m.end():])[0]
+    before = re.split(r"[,;:.]\s", said[max(0, m.start() - 160):m.start()])[-1]
+    after = re.split(r"[,;:.](?:\s|$)", said[m.end():m.end() + 160])[0]
     if _DENIED_BEFORE.search(before) or _DENIED_AFTER.match(after):
         return True
-    if _NEGATIVE.search(before):
+    if _DOUBT.search(before):
         return None
-    if _PLAIN_VERB.match(after):  # "X returns 401 when the token is not valid", "X never expires"
-        return False
-    return None if _NEGATIVE.search(after) or _GONE.search(after) else False
+    return False if _PLAIN_VERB.match(after) or not _DOUBT.search(after) else None
 
 
 _ABOUT_USE = re.compile(r"\b(call|invo|us(e|ed|es|ing)\b|run|trigger|schedul|regist|referenc|import|defin|declar|locat|live|unused|"
@@ -587,6 +592,11 @@ def _shown(messages: list[dict[str, Any]]) -> str:
     return "\n\nFound with the tools:\n" + "\n".join(found)[:20_000] if found else ""
 
 
+def checkable(text: str, index: RepoIndex) -> list[Claim]:
+    """The statements of a text. A line that only names its source counts when that source is broken."""
+    return [c for c in extract_claims(text) if not c.source or Pack(c, index).broken]
+
+
 class Verifier:
     def __init__(self, index: RepoIndex, llm: LLMClient | None, second_look: bool = True,
                  budget_s: float | None = None) -> None:
@@ -600,13 +610,16 @@ class Verifier:
         """Yields {"type": "claims"}, one {"type": "verdict"} per claim (some twice), then {"type": "report"}."""
         t0 = time.perf_counter()
         usage0, calls0 = Usage(self.usage.input_tokens, self.usage.output_tokens), self.calls
-        claims = extract_claims(text)
+        claims = checkable(text, self.index)
         yield {"type": "claims", "claims": [{"id": c.id, "text": c.text, "line": c.line} for c in claims]}
         results: dict[int, ClaimResult] = {}
         todo = []
         for c in claims:
             old = self._memo.get(self._key(c))
-            if old is not None:
+            if c.source:
+                results[c.id] = self._static(c, Pack(c, self.index))
+                yield {"type": "verdict", "claim": results[c.id].to_dict()}
+            elif old is not None:
                 results[c.id] = ClaimResult(**{**old.to_dict(), "id": c.id, "line": c.line})
                 yield {"type": "verdict", "claim": results[c.id].to_dict()}
             elif len(todo) < MAX_CLAIMS:
@@ -819,7 +832,7 @@ class Verifier:
 
     @staticmethod
     def _key(c: Claim) -> str:
-        return f"{c.context}\x00{c.text}"
+        return "\x00".join([c.context, c.text, *map(str, c.citations)])
 
 
 def verify_text(text: str, index: RepoIndex, llm: LLMClient | None, second_look: bool = True) -> Report:

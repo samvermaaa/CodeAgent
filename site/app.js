@@ -57,7 +57,7 @@ const table = (rows, cell) => {
 function render(md, citations) {
   const byKey = new Map(citations.map((c) => [`${c.path}:${c.start}`, c]));
   const find = (p, a) => byKey.get(`${p}:${a}`) || citations.find((x) => x.path.endsWith("/" + p) && x.start === +a);
-  const cite = (txt) => txt.replace(/([^\s`"':,;&]+):(\d+)(?:-(\d+))?/g, (m, path, a) => {
+  const cite = (txt) => txt.replace(/([^\s`"':,;&]{1,300}):(\d+)(?:-(\d+))?/g, (m, path, a) => {
     for (let k = 0; k < path.length; k++) { // "(src/a.py:3" and "see—src/a.py:3", but also "[slug]/page.tsx:3"
       const c = !(k && /[\w./@-]/.test(path[k - 1])) && find(path.slice(k), a);
       if (c) return m.slice(0, k) + chip(c, m.slice(k));
@@ -73,7 +73,8 @@ function render(md, citations) {
   const blocks = md.replace(/\r/g, "").split(/```/);
   blocks.forEach((blk, i) => {
     if (i % 2) { out.push(`<pre><code>${esc(blk.replace(/^\w*\n/, ""))}</code></pre>`); return; }
-    const apart = blk.replace(/^([^|\n]*[^|\s][^|\n]*)\n(?=\s*\|.*\n\s*\|[\s:|-]+$)/gm, "$1\n\n"); // a table right under its lead-in
+    const isRow = (l) => l !== undefined && l.trim().startsWith("|");
+    const apart = blk.split("\n").map((l, n, all) => l.trim() && !isRow(l) && isRow(all[n + 1]) && isRow(all[n + 2]) ? l + "\n" : l).join("\n"); // a table right under its lead-in
     for (const para of apart.split(/\n{2,}/)) {
       const lines = para.replace(/\s+$/, "").split("\n").filter((l) => l.trim());
       if (!lines.length) continue;
@@ -167,7 +168,7 @@ form.addEventListener("submit", async (e) => {
     }
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
-    for (;;) {
+    while (!finished) {
       // the server says something every 10 seconds, so two minutes of silence mean the line is dead
       let quiet;
       const { value, done } = await Promise.race([reader.read(), new Promise((_, no) => { quiet = setTimeout(() => no(new TypeError("silent")), 120000); })])

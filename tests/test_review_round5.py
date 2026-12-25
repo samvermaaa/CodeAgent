@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 import time
 
 import pytest
@@ -46,24 +47,24 @@ def test_a_stream_stops_working_when_the_reader_leaves():
     assert len(made) < 10
 
 
-class Counting(LLMClient):
-    calls = 0
+def test_closing_a_check_cancels_what_has_not_started(repo, monkeypatch):
+    monkeypatch.setattr(V, "WORKERS", 2)
+    calls, go = [], threading.Event()
 
-    def _chat(self, messages, tools=None):
-        Counting.calls += 1
-        time.sleep(0.05)
-        return LLMResponse("[]")
+    class Gated(LLMClient):
+        def _chat(self, messages, tools=None):
+            calls.append(1)
+            if "case 0." not in messages[1]["content"]:
+                go.wait(10)  # everything but the first batch hangs until the reader is gone
+            return LLMResponse("[]")
 
-
-def test_closing_a_check_cancels_what_has_not_started(repo):
-    Counting.calls = 0
-    text = "\n".join(f"- `login` returns {i} for case {i}." for i in range(60))
-    stream = V.Verifier(repo, Counting()).stream(text)
+    stream = V.Verifier(repo, Gated()).stream("\n".join(f"- `login` returns {i} for case {i}." for i in range(60)))
     while next(stream)["type"] != "verdict":
         pass
     stream.close()
+    go.set()
     time.sleep(0.5)
-    assert Counting.calls < 30  # only the batches under way finish; all 15 with a retry each would be 30
+    assert len(calls) <= 8  # three batches, each with one retry; all 15 would be 30
 
 
 @pytest.mark.parametrize("text", [
@@ -74,7 +75,7 @@ def test_closing_a_check_cancels_what_has_not_started(repo):
 ])
 def test_a_broken_source_line_is_reported(repo, text):
     report = V.Verifier(repo, None).check(text)
-    assert [c.verdict for c in report.claims] == ["miscited"]
+    assert [c.verdict for c in report.claims if "gone.py" in c.reason] == ["miscited"]
 
 
 @pytest.mark.parametrize("text, claims", [

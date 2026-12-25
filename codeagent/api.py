@@ -330,7 +330,8 @@ def _stream(events) -> StreamingResponse:
 
 
 def _sse(event: dict) -> str:
-    return f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+    # plain ASCII: a broken character from a model cannot be encoded, and some readers split lines at U+2028
+    return f"data: {json.dumps(event, default=str)}\n\n"
 
 
 @app.post("/api/assess", dependencies=[Depends(require_auth)])

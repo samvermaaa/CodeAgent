@@ -258,7 +258,7 @@ def _repair(answer: str, wrong: list[dict], index: RepoIndex, verifier: Verifier
         text = fenced.group(2).strip()
     # only the flagged statements may change: a refusal, a summary or a rewrite is worse than the marked draft
     flagged = {c["text"] for c in wrong}
-    keep = [c.text for c in extract_claims(answer) if c.text not in flagged]
+    keep = [c.text for c in extract_claims(answer) if c.text not in flagged and not c.source]
     now = _bare(text)
     if not extract_claims(text) or text == answer.strip() or sum(_bare(k) in now for k in keep) < 0.7 * len(keep):
         return None

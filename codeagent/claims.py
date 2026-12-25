@@ -38,6 +38,7 @@ class Claim:
     line: int  # 1-based line in the checked text
     citations: list[Citation] = field(default_factory=list)  # written with this claim
     nearby: list[Citation] = field(default_factory=list)  # from the heading or a neighbouring sentence
+    source: bool = False  # only "Source: a.py:3" on its own: nothing to judge, but the file must exist
     context: str = ""  # heading and lead-in, so "It returns 3" can be understood
 
 
@@ -167,15 +168,17 @@ def extract_claims(text: str) -> list[Claim]:
                 cites = parse_citations(part)
                 target = block[-1] if block else (claims[-1] if claims else None)
                 if _is_source(part):
-                    if target is None:
-                        block.append(Claim(0, part, line, cites, [], ""))
-                    else:
+                    if block:  # in the same paragraph, right behind the statement
                         target.citations += [c for c in cites if c not in target.citations]
+                    else:  # above or below what it is about? Unclear, so it only helps to find the code
+                        if target is not None:
+                            target.nearby += [c for c in cites if c not in target.nearby]
+                        claims.append(Claim(0, part, line, cites, source=True))
                 elif cites and target is not None and not re.search(r"\w{3,}", strip_citations(part)):
                     target.nearby += [c for c in cites if c not in target.citations]
                 continue
             context = " > ".join(x for x in (heading, lead) if x)
-            block.append(Claim(0, part, line, parse_citations(part), [], context))
+            block.append(Claim(0, part, line, parse_citations(part), context=context))
         inherited = parse_citations(lead) + parse_citations(heading)
         for i, c in enumerate(block):
             if not c.citations:
