@@ -13,7 +13,7 @@ def client(settings, monkeypatch):
     monkeypatch.setattr(api, "get_settings", lambda: settings)
     api._CACHE.clear()
     api._HITS.clear()
-    return TestClient(api.app)
+    return TestClient(api.app, base_url="http://localhost")
 
 
 def _script():

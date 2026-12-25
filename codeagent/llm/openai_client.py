@@ -32,11 +32,12 @@ class OpenAIClient(LLMClient):
 
         if not api_key:
             raise ValueError("OPENAI_API_KEY is required for LLM_PROVIDER=openai")
-        self._client = OpenAI(api_key=api_key, base_url=base_url, max_retries=0, timeout=90)
+        self._client = OpenAI(api_key=api_key, base_url=base_url, max_retries=0)
         self.model = model
 
     def _chat(self, messages, tools):
-        kwargs: dict[str, Any] = {"model": self.model, "messages": to_openai_messages(messages)}
+        kwargs: dict[str, Any] = {"model": self.model, "messages": to_openai_messages(messages),
+                                  "timeout": self.timeout()}
         if tools:
             kwargs["tools"] = [{"type": "function", "function": t} for t in tools]
         resp = self._client.chat.completions.create(**kwargs)

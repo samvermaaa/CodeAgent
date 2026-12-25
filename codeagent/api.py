@@ -15,6 +15,7 @@ import threading
 import time
 from collections import OrderedDict, defaultdict, deque
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,15 +24,32 @@ from pydantic import BaseModel, Field
 
 from codeagent import __version__
 from codeagent.config import Settings, get_settings
-from codeagent.index import RepoIndex, get_index, is_stale
+from codeagent.index import RepoIndex, get_index, is_stale, prune
 from codeagent.llm import LLMError, create_llm
-from codeagent.sources import SourceError
+from codeagent.sources import SourceError, describe
 
 logger = logging.getLogger("codeagent.api")
 app = FastAPI(title="CodeAgent API", version=__version__,
               description="Agentic RAG over any codebase: index a repo, ask cited questions, assess its health.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
                    allow_headers=["Authorization", "Content-Type", "X-LLM-Provider", "X-LLM-Key", "X-LLM-Model"])
+
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+@app.middleware("http")
+async def _local_only(request: Request, call_next):
+    """A server that can open local folders and has no password answers only this computer's own pages:
+    otherwise any website the user visits could read their files through it."""
+    s = get_settings()
+    if s.allow_local_paths and not s.api_key:
+        origin = request.headers.get("origin")
+        hosts = [request.url.hostname] + ([urlparse(origin).hostname] if origin else [])
+        if any(h not in _LOOPBACK for h in hosts):
+            return JSONResponse({"detail": "This server can read local folders, so it only answers localhost. Set "
+                                           "CODEAGENT_API_KEY, or ALLOW_LOCAL_PATHS=0 to serve git URLs only."}, 403)
+    return await call_next(request)
+
 
 # ------------------------------------------------------------------------------- shared state
 _CACHE: OrderedDict[str, RepoIndex] = OrderedDict()
@@ -45,23 +63,39 @@ VERIFY_BUDGET_S = 110  # hosted functions stop at 300 s; the agent itself needs 
 RATE_LIMIT, RATE_WINDOW = 30, 600  # shortcut: per-process limiter; use Redis/Upstash when running many instances
 
 
+def _build_lock(key: str) -> threading.Lock:
+    return _BUILD_LOCKS[hash(key) % len(_BUILD_LOCKS)]
+
+
 def _index(source: str, settings: Settings, refresh: bool = False) -> RepoIndex:
-    with _BUILD_LOCKS[hash(source) % len(_BUILD_LOCKS)]:  # concurrent requests for one repo build it once
-        with _LOCK:
-            cached = _CACHE.get(source)
-            if cached is not None:
-                _CACHE.move_to_end(source)
-        if cached is not None and not refresh and not is_stale(cached, settings):
-            return cached
-        try:
+    try:
+        key = describe(source, settings)[0]  # owner/repo, its URL and its URL with .git are one repo
+        with _build_lock(key):  # concurrent requests for one repo build it once
+            with _LOCK:
+                cached = _CACHE.get(key)
+                if cached is not None:
+                    _CACHE.move_to_end(key)
+            if cached is not None and not refresh and not is_stale(cached, settings):
+                return cached
             idx = get_index(source, settings, refresh=refresh)
-        except SourceError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        with _LOCK:
-            _CACHE[source] = idx
-            while len(_CACHE) > _CACHE_MAX:
-                _CACHE.popitem(last=False)
-        return idx
+            with _LOCK:
+                _CACHE[key] = idx
+                _CACHE.move_to_end(key)
+                dropped = []
+                most = min(_CACHE_MAX, settings.max_cached_repos or _CACHE_MAX)
+                while len(_CACHE) > 1 and (len(_CACHE) > most or
+                                           sum(i.stats.get("bytes", 0) for i in _CACHE.values()) > settings.max_total_bytes):
+                    dropped.append(_CACHE.popitem(last=False)[1])
+    except SourceError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        logger.exception("indexing failed")
+        raise HTTPException(503, "The server could not store this repository; try again later") from exc
+    if settings.max_cached_repos:
+        for old in dropped:
+            old.warm()  # a request may still be using it: from here on it reads from memory
+        prune(settings, settings.max_cached_repos, _build_lock, _CACHE.__contains__)
+    return idx
 
 
 def require_auth(authorization: str | None = Header(default=None)) -> None:
@@ -93,6 +127,8 @@ def llm_settings(x_llm_provider: str | None = Header(default=None), x_llm_key: s
         raise HTTPException(400, "X-LLM-Provider must be gemini, openai or anthropic")
     if x_llm_key and not x_llm_provider:
         raise HTTPException(400, "X-LLM-Key needs X-LLM-Provider")
+    if (x_llm_provider or x_llm_model) and not x_llm_key and not s.api_key:  # the server's key buys only its own model
+        raise HTTPException(400, "Choosing a provider or model needs your own key in X-LLM-Key")
     return s.with_llm(x_llm_provider, x_llm_key, x_llm_model)
 
 
@@ -181,7 +217,7 @@ def ask(body: AskRequest, settings: Settings = Depends(llm_settings)) -> dict[st
 
     idx = _index(body.source, get_settings())
     result = run(body.question, idx, _llm(settings), body.max_steps, [t.model_dump() for t in body.history],
-                 verify=body.verify)
+                 verify=body.verify, verify_budget_s=VERIFY_BUDGET_S)
     return {"repo": idx.summary(), **result.to_dict()}
 
 

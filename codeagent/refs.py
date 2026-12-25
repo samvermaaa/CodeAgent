@@ -9,7 +9,8 @@ Files are parsed on demand (only those containing the name) and cached on the in
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
 
 from codeagent.chunking import _parser, language_for
@@ -47,6 +48,11 @@ DEFINES = {
     "type_alias_declaration", "function_signature", "method_signature", "abstract_method_signature", "method_elem",
     "variable_declarator", "public_field_definition", "field_definition", "const_item", "static_item",
 }
+
+
+ORDER = {"def": 0, "call": 1, "ref": 2, "import": 3, "text": 4, "string": 5, "comment": 6}
+RANK = {"call": 6, "def": 5, "import": 4, "ref": 3, "string": 2, "comment": 1, "text": 0}
+MAX_TREES = 300
 
 
 @dataclass(frozen=True)
@@ -96,43 +102,35 @@ def _kind(node) -> str:
     return "ref"
 
 
-def _parse(text: str, lang: str) -> tuple[dict[str, dict[int, str]], str] | None:
-    """(name -> {line: strongest kind on that line}, the text with comments and docstrings blanked) from one walk."""
-    parser = _parser(lang)
-    if parser is None:
-        return None
-    src = text.encode("utf-8", errors="replace")
-    rank = {"call": 3, "def": 2, "import": 1, "ref": 0}
-    out: dict[str, dict[int, str]] = defaultdict(dict)
-    prose: list[tuple[int, int]] = []
-    stack = [parser.parse(src).root_node]
-    while stack:
-        node = stack.pop()
-        if "comment" in node.type or (lang == "python" and _is_docstring(node)):
-            prose.append((node.start_byte, node.end_byte))
-            continue
-        if node.type in IDENTIFIERS:
-            name = src[node.start_byte:node.end_byte].decode("utf-8", "replace").lstrip("#")
-            line, kind = node.start_point[0] + 1, _kind(node)
-            old = out[name].get(line)
-            if old is None or rank[kind] > rank[old]:
-                out[name][line] = kind
-        stack.extend(node.children)
-    code, at = [], 0
-    for start, end in sorted(prose):
-        code.append(src[at:start].decode("utf-8", "replace"))
-        code.append(re.sub(r"[^\n]", " ", src[start:end].decode("utf-8", "replace")))
-        at = max(at, end)
-    code.append(src[at:].decode("utf-8", "replace"))
-    return dict(out), "".join(code)
+def _tree(index: RepoIndex, path: str):
+    """Syntax tree of a file, or None if its language is not parsed. The latest ones are kept."""
+    cache: OrderedDict = index.__dict__.setdefault("_trees", OrderedDict())
+    lock = index.__dict__.setdefault("_trees_lock", threading.Lock())
+    with lock:
+        if path in cache:
+            cache.move_to_end(path)
+            return cache[path]
+    text, parser = index.read(path), _parser(language_for(path))
+    tree = parser.parse(text.encode("utf-8", "replace")) if parser is not None and text is not None else None
+    with lock:
+        cache[path] = tree
+        while len(cache) > MAX_TREES:
+            cache.popitem(last=False)
+    return tree
 
 
-def _parsed(index: RepoIndex, path: str) -> tuple[dict[str, dict[int, str]], str] | None:
-    cache = index.__dict__.setdefault("_parsed_cache", {})
-    if path not in cache:
-        text = index.read(path)
-        cache[path] = None if text is None else _parse(text, language_for(path))
-    return cache[path]
+def _classify(root, start: int, end: int, python: bool) -> str:
+    """What the bytes start..end are: a use of the name, part of a comment, or other text such as a string."""
+    node = root.descendant_for_byte_range(start, end)
+    if node is not None and node.type in IDENTIFIERS and node.end_byte == end and node.end_byte - node.start_byte - (end - start) in (0, 1):
+        return _kind(node)  # one byte longer is the # of a private field
+    for _ in range(5):  # a comment or docstring is the leaf itself or just above it
+        if node is None:
+            break
+        if "comment" in node.type or (python and _is_docstring(node)):
+            return "comment"
+        node = node.parent
+    return "string"
 
 
 def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrence]:
@@ -141,50 +139,82 @@ def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrenc
     if not ident:
         return []
     if ident in (memo := index.__dict__.setdefault("_occ_cache", {})):
-        return memo[ident][:limit]
+        return _details(index, ident, memo[ident][:limit])
     rx = re.compile(rf"(?<![\w$]){re.escape(ident)}(?![\w$])")
-    spans = index.__dict__.get("_spans")
-    if spans is None:
+    if "_warm" not in index.__dict__:
         index.warm()
-        spans = defaultdict(list)
-        for s in index.symbols:
-            spans[s.path].append(s)
-        index.__dict__["_spans"] = spans
-    out: list[Occurrence] = []
+        index.__dict__["_warm"] = True
+    out: list[tuple[int, bool, str, int, str, str]] = []
+    size = len(ident.encode())
     for path in index.files:
         text = index.read(path)
         if text is None or ident not in text:
             continue
-        parsed = _parsed(index, path)
-        found = parsed[0].get(ident, {}) if parsed else {}
-        i, last, pos = 1, 0, 0
+        tree = _tree(index, path)
+        root, python, ascii_ = tree and tree.root_node, language_for(path) == "python", text.isascii()
+        tests = is_test_path(path)
+        lines: dict[int, tuple[str, int]] = {}  # line -> (strongest kind on it, where it starts)
+        i, pos, at = 1, 0, 0
         for m in rx.finditer(text):
             i += text.count("\n", pos, m.start())
+            at = m.start() if ascii_ else at + len(text[pos:m.start()].encode("utf-8", "replace"))
             pos = m.start()
-            if i == last:
+            old = lines.get(i)
+            if old and old[0] == "call":
                 continue
-            last = i
-            start, end = text.rfind("\n", 0, pos) + 1, text.find("\n", pos)
-            line = text[start:end if end >= 0 else len(text)]
-            if len(line) > 5000:
-                continue
-            inner = min((s for s in spans.get(path, ()) if s.start <= i <= s.end), key=lambda s: s.end - s.start, default=None)
-            kind = found.get(i)
-            if kind is None:
-                in_code = parsed is not None and rx.search(parsed[1], start, end if end >= 0 else len(text))
-                kind = "text" if parsed is None else "string" if in_code else "comment"
-            within = inner.qualname if inner and not (kind == "def" and inner.name == ident) else ""
-            out.append(Occurrence(path, i, kind, line.strip()[:200], within))
-    order = {"def": 0, "call": 1, "ref": 2, "import": 3, "text": 4, "string": 5, "comment": 6}
-    out.sort(key=lambda o: (order[o.kind], is_test_path(o.path), o.path, o.line))
+            kind = "text" if root is None else _classify(root, at, at + size, python)
+            if old is None or RANK[kind] > RANK[old[0]]:
+                lines[i] = (kind, text.rfind("\n", 0, pos) + 1)
+        for i, (kind, start) in lines.items():
+            end = text.find("\n", start)
+            end = end if end >= 0 else len(text)
+            if end - start <= 5000:
+                out.append((ORDER[kind], tests, path, i, kind, text[start:min(end, start + 400)].strip()[:200]))
+    out.sort()
     memo[ident] = out
-    return out[:limit]
+    return _details(index, ident, out[:limit])
+
+
+def _details(index: RepoIndex, ident: str, rows: list[tuple]) -> list[Occurrence]:
+    """Adds the enclosing function, only for the rows that are returned: a common name has thousands."""
+    spans = index.__dict__.get("_spans")
+    if spans is None:
+        spans = defaultdict(list)
+        for s in index.symbols:
+            spans[s.path].append(s)
+        index.__dict__["_spans"] = spans
+    out = []
+    for _, _, path, i, kind, text in rows:
+        inner = min((s for s in spans.get(path, ()) if s.start <= i <= s.end), key=lambda s: s.end - s.start, default=None)
+        within = inner.qualname if inner and not (kind == "def" and inner.name == ident) else ""
+        out.append(Occurrence(path, i, kind, text, within))
+    return out
 
 
 def code_text(index: RepoIndex, path: str) -> str | None:
     """The file with comments and docstrings replaced by spaces, same length and lines. None if it is not parsed."""
-    parsed = _parsed(index, path)
-    return parsed[1] if parsed else None
+    cache = index.__dict__.setdefault("_code_text", {})
+    if path in cache:
+        return cache[path]
+    tree = _tree(index, path)
+    if tree is None:
+        return None
+    src, python = index.read(path).encode("utf-8", "replace"), language_for(path) == "python"
+    prose, stack = [], [tree.root_node]
+    while stack:
+        node = stack.pop()
+        if "comment" in node.type or (python and _is_docstring(node)):
+            prose.append((node.start_byte, node.end_byte))
+        else:
+            stack.extend(node.children)
+    code, at = [], 0
+    for start, end in sorted(prose):
+        code.append(src[at:start].decode("utf-8", "replace"))
+        code.append(re.sub(r"[^\n]", " ", src[start:end].decode("utf-8", "replace")))
+        at = max(at, end)
+    code.append(src[at:].decode("utf-8", "replace"))
+    cache[path] = "".join(code)
+    return cache[path]
 
 
 def _is_docstring(node) -> bool:

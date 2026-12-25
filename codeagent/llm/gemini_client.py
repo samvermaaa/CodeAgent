@@ -53,6 +53,7 @@ class GeminiClient(LLMClient):
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system") or None
         config = types.GenerateContentConfig(
             system_instruction=system,
+            http_options=types.HttpOptions(timeout=int(self.timeout() * 1000)),
             tools=[types.Tool(function_declarations=[types.FunctionDeclaration(
                 name=t["name"], description=t["description"], parameters=t["parameters"]) for t in tools])]
             if tools else None,

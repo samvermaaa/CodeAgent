@@ -66,6 +66,9 @@ class State(TypedDict, total=False):
     citations: list[dict[str, Any]]
 
 
+ANSWER_RESERVE_S = 120  # with less than this left, answer from what was read so far
+
+
 @dataclass
 class AgentResult:
     answer: str
@@ -112,7 +115,7 @@ def verify_citations(answer: str, index: RepoIndex, evidence: dict[str, list[tup
 
 def build_graph(index: RepoIndex, llm: LLMClient, toolbox: Toolbox, max_steps: int):
     def agent(state: State) -> dict:
-        budget_left = state.get("steps", 0) < max_steps
+        budget_left = state.get("steps", 0) < max_steps and not llm.running_out(ANSWER_RESERVE_S)
         messages = state["messages"] + ([] if budget_left else [{"role": "user", "content": BUDGET_NOTE}])
         resp = llm.chat(messages, tools=SCHEMAS if budget_left else None)
         usage = dict(state.get("usage") or {"input_tokens": 0, "output_tokens": 0})
@@ -256,10 +259,11 @@ def _repair(answer: str, wrong: list[dict], index: RepoIndex, verifier: Verifier
 
 
 def ask(question: str, index: RepoIndex, llm: LLMClient, max_steps: int = 8,
-        history: list[dict[str, str]] | None = None, verify: bool = True) -> AgentResult:
+        history: list[dict[str, str]] | None = None, verify: bool = True,
+        verify_budget_s: float | None = None) -> AgentResult:
     trace = []
     done: dict[str, Any] = {}
-    for ev in stream_agent(question, index, llm, max_steps, history, verify=verify):
+    for ev in stream_agent(question, index, llm, max_steps, history, verify=verify, verify_budget_s=verify_budget_s):
         if ev["type"] == "done":
             done = ev
         else:

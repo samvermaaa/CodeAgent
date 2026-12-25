@@ -188,7 +188,8 @@ class Toolbox:
         if path not in self._lines_cache:
             safe = self.index.__dict__.setdefault("_safe_paths", set())  # resolving is slow: once per file and index
             if path not in safe:
-                if is_ignored(path) or resolve_inside(self.index.source.root, path) is None:
+                in_memory = path in self.index.__dict__.get("_texts", {})  # already read: the disk is not touched again
+                if is_ignored(path) or (not in_memory and resolve_inside(self.index.source.root, path) is None):
                     raise ToolError(f"Access to {path!r} is not allowed (outside the repo, ignored, or a secret file)")
                 if path in self.index.files:
                     safe.add(path)

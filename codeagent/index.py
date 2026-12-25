@@ -15,8 +15,9 @@ import re
 import shutil
 import threading
 import time
+from array import array
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -29,7 +30,16 @@ from codeagent.config import Settings
 from codeagent.embeddings import Embedder, get_embedder
 from codeagent.profile import is_test_path
 from codeagent.safety import looks_binary
-from codeagent.sources import Source, describe, list_files, make_repo_id, open_source
+from codeagent.sources import (
+    Source,
+    SourceError,
+    _too_large,
+    describe,
+    list_files,
+    make_repo_id,
+    open_source,
+    remove_tree,
+)
 
 INDEX_VERSION = 3
 TEST_PRIOR = 0.6  # score multipliers for the source-first prior (see RepoIndex._prior)
@@ -80,26 +90,35 @@ def _word_tokens(word: str) -> tuple[str, ...]:
 
 
 class BM25:
-    def __init__(self, docs: list[list[str]], k1: float = 1.2, b: float = 0.75) -> None:
-        self.k1, self.b, self.n = k1, b, len(docs)
-        self.doc_len = np.array([len(d) for d in docs], dtype=np.float32)
-        self.avgdl = float(self.doc_len.mean()) if self.n else 0.0
-        postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    """Postings in three flat arrays sorted by term, about 12 bytes per entry; Python tuples took ten times that."""
+
+    def __init__(self, docs: Iterable[list[str]], k1: float = 1.2, b: float = 0.75) -> None:
+        self.k1, self.b = k1, b
+        self.terms: dict[str, int] = {}
+        lengths, terms, ids, tfs = array("I"), array("I"), array("I"), array("I")
         for i, doc in enumerate(docs):
-            for term, tf in Counter(doc).items():
-                postings[term].append((i, tf))
-        self.postings = {
-            t: (np.array([i for i, _ in p], dtype=np.int32), np.array([tf for _, tf in p], dtype=np.float32))
-            for t, p in postings.items()
-        }
+            lengths.append(len(doc))
+            counts = Counter(doc)
+            terms.extend(self.terms.setdefault(t, len(self.terms)) for t in counts)
+            ids.extend([i] * len(counts))
+            tfs.extend(counts.values())
+        self.n = len(lengths)
+        self.doc_len = np.array(lengths, dtype=np.float32)
+        self.avgdl = float(self.doc_len.mean()) if self.n else 0.0
+        by_term = np.asarray(terms, dtype=np.uint32)
+        order = np.argsort(by_term, kind="stable")
+        self.ids = np.asarray(ids, dtype=np.uint32)[order]
+        self.tfs = np.asarray(tfs, dtype=np.float32)[order]
+        self.starts = np.concatenate([[0], np.cumsum(np.bincount(by_term, minlength=len(self.terms)))])
 
     def scores(self, query_tokens: list[str]) -> np.ndarray:
         scores = np.zeros(self.n, dtype=np.float32)
         norm = self.k1 * (1 - self.b + self.b * self.doc_len / max(self.avgdl, 1e-9))
         for term in set(query_tokens):
-            if term not in self.postings:
+            t = self.terms.get(term)
+            if t is None:
                 continue
-            ids, tf = self.postings[term]
+            ids, tf = self.ids[self.starts[t]:self.starts[t + 1]], self.tfs[self.starts[t]:self.starts[t + 1]]
             idf = math.log(1 + (self.n - len(ids) + 0.5) / (len(ids) + 0.5))
             scores[ids] += idf * tf * (self.k1 + 1) / (tf + norm[ids])
         return scores
@@ -140,7 +159,7 @@ class RepoIndex:
     @property
     def bm25(self) -> BM25:
         if self._bm25 is None:
-            self._bm25 = BM25([tokenize(c.search_text()) for c in self.chunks])
+            self._bm25 = BM25(tokenize(c.search_text()) for c in self.chunks)
         return self._bm25
 
     def attach_embedder(self, embedder: Embedder | None) -> None:
@@ -307,6 +326,27 @@ def list_indexes(settings: Settings) -> list[dict]:
     return out
 
 
+def prune(settings: Settings, keep: int, lock: Callable[[str], threading.Lock], in_use: Callable[[str], bool]) -> None:
+    """Delete the oldest fetched repos (checkout and index) beyond `keep`. Skips whatever is being used or built."""
+    metas = []
+    for d in (settings.cache_dir / "indexes").glob("*"):
+        try:
+            meta = json.loads((d / "meta.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if meta["source"]["url"]:
+            metas.append((meta["built_at"], meta["source"]["spec"], Path(meta["source"]["root"]), d))
+    for _, spec, root, d in sorted(metas, key=lambda m: m[0], reverse=True)[keep:]:
+        held = lock(spec)
+        if held.acquire(blocking=False):
+            try:
+                if not in_use(spec):
+                    remove_tree(d)
+                    remove_tree(root)
+            finally:
+                held.release()
+
+
 def delete_index(settings: Settings, repo_id: str) -> bool:
     d = index_dir(settings, repo_id)
     if repo_id in ("", ".", "..") or d.parent != settings.cache_dir / "indexes" or not d.exists():
@@ -325,12 +365,15 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
     chunks: list[Chunk] = []
     symbols: list[Symbol] = []
     langs: Counter[str] = Counter()
-    loc = 0
+    loc = size = 0
     for n, (rel, data) in enumerate(_read_all(source.root, paths)):
         if progress and n % 50 == 0:
             progress("chunking", n, len(paths))
         if data is None or looks_binary(data):
             continue
+        size += len(data)
+        if size > settings.max_total_bytes:
+            raise SourceError(_too_large(settings))
         files[rel] = hashlib.sha1(data).hexdigest()
         text = data.decode("utf-8", errors="replace")
         c, s = chunk_file(rel, text, settings.chunk_lines, settings.chunk_overlap)
@@ -344,7 +387,7 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
     vectors = None
     if embedder is not None and chunks:
         vectors = _embed_incremental(chunks, files, embedder, previous, progress)
-    stats = {"files": len(files), "chunks": len(chunks), "symbols": len(symbols), "lines": loc,
+    stats = {"files": len(files), "chunks": len(chunks), "symbols": len(symbols), "lines": loc, "bytes": size,
              "languages": dict(langs.most_common()), "index_seconds": round(time.perf_counter() - t0, 2)}
     idx = RepoIndex(source, files, chunks, symbols, vectors, embedder.name if vectors is not None else None,
                     stats=stats, signature=signature)
@@ -402,6 +445,8 @@ def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Pr
             return existing
     source = open_source(spec, settings, refresh=refresh and existing is not None and existing.source.url is not None)
     idx = build_index(source, settings, embedder, existing, progress)
+    if not idx.files:
+        raise SourceError(f"{name} has no text files to index")
     save_index(idx, settings)
     return idx
 

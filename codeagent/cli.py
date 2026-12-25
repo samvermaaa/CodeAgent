@@ -34,6 +34,12 @@ def _settings(embedder: str | None = None, provider: str | None = None, model: s
     return s
 
 
+def _one_of(option: str, value: str, *allowed: str) -> None:
+    if value not in allowed:
+        err.print(f"[red]Error:[/red] {option} is one of: {', '.join(allowed)}")
+        raise typer.Exit(2)
+
+
 def _llm(settings: Settings):
     """The configured model, or a clear message about what is missing."""
     from codeagent.llm import create_llm
@@ -41,7 +47,7 @@ def _llm(settings: Settings):
     try:
         return create_llm(settings)
     except (ValueError, ImportError) as exc:
-        err.print(f"[red]Error:[/red] {exc}. See .env.example.")
+        err.print(f"[red]Error:[/red] {exc}. Set it in the environment or in ~/.config/codeagent/.env.")
         raise typer.Exit(2) from exc
 
 
@@ -200,7 +206,7 @@ def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files
     texts: dict[str, str] = {}
     for f in files or [Path("-")]:
         try:
-            texts[str(f)] = sys.stdin.read() if str(f) == "-" else f.read_text(encoding="utf-8-sig", errors="replace")
+            texts[str(f)] = sys.stdin.read().lstrip("\ufeff") if str(f) == "-" else f.read_text(encoding="utf-8-sig", errors="replace")
         except OSError as exc:
             err.print(f"[red]Error:[/red] cannot read {f}: {exc.strerror}")
             raise typer.Exit(2) from exc
@@ -243,7 +249,11 @@ def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files
 def search(query: str = typer.Argument(...), repo: str = RepoOpt, k: int = typer.Option(8, "-k"),
            mode: str = typer.Option("auto", help="auto | bm25 | dense | hybrid")) -> None:
     """Retrieval only (no LLM): show the best-matching chunks."""
+    _one_of("--mode", mode, "auto", "bm25", "dense", "hybrid")
     idx = _load(repo, _settings())
+    if mode != "auto" and mode not in idx.modes:
+        err.print(f"[red]Error:[/red] --mode {mode} needs an embedder; install codeagent[local] or set EMBEDDER")
+        raise typer.Exit(2)
     table = Table(show_header=True, header_style="bold")
     for col in ("#", "location", "symbol", "score"):
         table.add_column(col)
@@ -261,6 +271,7 @@ def assess(repo: str = RepoOpt,
     """Static health report: complexity, hotspots, risky patterns, secrets, tests, hygiene."""
     from codeagent import assess as A
 
+    _one_of("--format", fmt, "md", "json", "sarif")
     s = _settings()
     idx = _load(repo, s)
     llm = None
@@ -299,7 +310,10 @@ def rm(repo_id: str) -> None:
     """Delete an index (the source checkout cache is kept)."""
     from codeagent.index import delete_index
 
-    console.print("Deleted." if delete_index(get_settings(), repo_id) else "No such index.")
+    if not delete_index(get_settings(), repo_id):
+        err.print(f"[red]Error:[/red] no index with id {repo_id!r}. `codeagent repos` lists them.")
+        raise typer.Exit(2)
+    console.print("Deleted.")
 
 
 @app.command()
@@ -326,7 +340,17 @@ def version() -> None:
 
 
 def main() -> None:  # console_scripts entry point
-    app()
+    from codeagent.llm import LLMError
+    from codeagent.sources import SourceError
+
+    for stream in (sys.stdin, sys.stdout, sys.stderr):  # Windows pipes default to a code page without most symbols
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        app()
+    except (LLMError, SourceError, OSError) as exc:
+        err.print("[red]Error:[/red]", Text(str(exc)[:600]))
+        sys.exit(2)
 
 
 if __name__ == "__main__":

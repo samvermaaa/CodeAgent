@@ -9,10 +9,10 @@ inputs:
     default: README.md
   text:
     description: Text to check in place of files, for example a pull request body
-    default: ""
+    default: "__files__"
   fail-on:
     description: Fail the job on these verdicts, comma separated. Empty never fails.
-    default: contradicted
+    default: contradicted,miscited
   static:
     description: "'true' checks only that cited files and lines exist; needs no model key"
     default: "false"
@@ -48,7 +48,8 @@ runs:
       run: |
         shopt -s globstar nullglob
         files=()
-        if [ -n "$IN_TEXT" ]; then
+        if [ "$IN_TEXT" != "__files__" ]; then
+          if [ -z "${IN_TEXT//[[:space:]]/}" ]; then echo "::notice::The text to check is empty"; exit 0; fi
           printf '%s\n' "$IN_TEXT" > "$RUNNER_TEMP/text.md"
           files=("$RUNNER_TEMP/text.md")
         else

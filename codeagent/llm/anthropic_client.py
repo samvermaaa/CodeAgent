@@ -38,12 +38,13 @@ class AnthropicClient(LLMClient):
 
         if not api_key:
             raise ValueError("ANTHROPIC_API_KEY is required for LLM_PROVIDER=anthropic")
-        self._client = anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=90)
+        self._client = anthropic.Anthropic(api_key=api_key, max_retries=0)
         self.model = model
 
     def _chat(self, messages, tools):
         system, msgs = to_anthropic(messages)
-        kwargs: dict[str, Any] = {"model": self.model, "max_tokens": 4096, "messages": msgs}
+        kwargs: dict[str, Any] = {"model": self.model, "max_tokens": 4096, "messages": msgs,
+                                  "timeout": self.timeout()}
         if system:
             kwargs["system"] = system
         if tools:

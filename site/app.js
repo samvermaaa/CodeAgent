@@ -109,7 +109,7 @@ let controller;
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   controller?.abort();
-  controller = new AbortController();
+  const mine = controller = new AbortController();
   const fd = new FormData(form);
   const checking = fd.get("mode") === "verify";
   const repo = fd.get("repo").trim(), question = fd.get("q").trim(), text = fd.get("text").trim();
@@ -118,6 +118,7 @@ form.addEventListener("submit", async (e) => {
   let answerHtml = "", verifyRow = null;
   const paint = () => { body.innerHTML = answerHtml + (claims.size ? (checking ? "" : "<h3>Checked against the code</h3>") + claimList(claims.values()) : ""); };
   const headers = { "Content-Type": "application/json" };
+  if (fd.get("key") && !fd.get("provider")) { setStatus("Choose the provider your key belongs to.", true); return; }
   if (fd.get("provider") && fd.get("key")) { headers["X-LLM-Provider"] = fd.get("provider"); headers["X-LLM-Key"] = fd.get("key"); }
 
   trace.replaceChildren();
@@ -126,7 +127,7 @@ form.addEventListener("submit", async (e) => {
   body.replaceChildren();
   setStatus("Fetching and indexing the repo. A first run on a large repo takes a while.");
   const pending = new Map();
-  let calls = 0;
+  let calls = 0, finished = false;
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
 
@@ -148,6 +149,7 @@ form.addEventListener("submit", async (e) => {
         const line = buf.slice(0, cut).trim(); buf = buf.slice(cut + 2);
         if (!line.startsWith("data:")) continue;
         const ev = JSON.parse(line.slice(5));
+        if (ev.type === "done") finished = true;
         if (ev.type === "status") setStatus(ev.text);
         else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking ? "Finding the code behind each statement" : "Thinking"}.`); }
         else if (ev.type === "tool_call") { calls++; meta.textContent = `${calls} tool call${calls > 1 ? "s" : ""}`; pending.set(ev.id, row(ev.name, argText(ev.args), "run")); }
@@ -161,6 +163,7 @@ form.addEventListener("submit", async (e) => {
           if (ev.repaired) row("repair", "rewrote the statements the code contradicts", "done");
         } else if (ev.type === "claims") {
           claims.clear();
+          finish(verifyRow, "checked the draft"); // a corrected answer is checked again
           ev.claims.forEach((c) => claims.set(c.id, { ...c, verdict: "pending" }));
           verifyRow = row("verify", `${ev.claims.length} statement${ev.claims.length === 1 ? "" : "s"} against the code`, "run");
           if (!checking) setStatus("Draft answer. Checking each statement against the code.");
@@ -191,9 +194,16 @@ form.addEventListener("submit", async (e) => {
         } else if (ev.type === "error") throw new Error(ev.message);
       }
     }
+    if (!finished) throw new Error("The connection closed before the answer was complete");
   } catch (err) {
     if (err.name !== "AbortError") setStatus(`${err.message}. Check the repo name, or add your own model key below the question.`, true);
   } finally {
+    if (!finished && !mine.signal.aborted) {
+      trace.querySelectorAll(".ui-win__st:not(.is-done)").forEach((st) => { if (st.textContent === "Running") st.textContent = "Stopped"; });
+      claims.forEach((c) => { if (c.verdict === "pending") c.verdict = "unchecked"; });
+      if (claims.size) paint();
+      meta.textContent = "Stopped";
+    }
     button.disabled = false;
   }
 });

@@ -6,6 +6,7 @@ import pytest
 
 from codeagent import assess as A
 from codeagent import sources
+from codeagent.config import Settings
 from codeagent.llm.anthropic_client import to_anthropic
 from codeagent.llm.openai_client import to_openai_messages
 from codeagent.sources import SourceError, parse_remote
@@ -22,7 +23,7 @@ def test_parse_remote(settings, spec, expected):
     assert parse_remote(spec, settings) == expected
 
 
-@pytest.mark.parametrize("spec", ["http://github.com/a/b", "https://evil.example/a/b", "https://user:pw@github.com/a/b",
+@pytest.mark.parametrize("spec", ["http://evil.example/a/b", "https://evil.example/a/b", "https://user:pw@github.com/a/b",
                                   "https://github.com:8443/a/b", "https://github.com/onlyowner", "file:///etc"])
 def test_parse_remote_rejects(settings, spec):
     with pytest.raises(SourceError):
@@ -57,7 +58,7 @@ def test_tarball_fallback_extracts_safely(tmp_path, monkeypatch):
 
     monkeypatch.setattr(sources.urllib.request, "urlopen", lambda req, timeout: Resp(payload))
     dest = tmp_path / "out"
-    sources._download_github_tarball("https://github.com/a/b", None, dest, 10_000_000)
+    sources._download_github_tarball("https://github.com/a/b", None, dest, Settings())
     assert (dest / "src" / "ok.py").read_text() == "x = 1\n"
     assert not (tmp_path / "evil.py").exists() and not (dest / ".env").exists()
     assert (dest / ".codeagent-commit").read_text() == sha

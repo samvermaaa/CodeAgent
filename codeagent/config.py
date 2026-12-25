@@ -1,4 +1,4 @@
-"""Runtime settings, read once from the environment (and a local .env if present)."""
+"""Runtime settings, read once from the environment, ~/.config/codeagent/.env and this package's own .env."""
 
 from __future__ import annotations
 
@@ -10,7 +10,9 @@ from pathlib import Path
 try:  # optional: python-dotenv is a dev convenience, not a runtime requirement
     from dotenv import load_dotenv
 
-    load_dotenv(Path.cwd() / ".env")
+    # Never the current folder: that is usually the repo being examined, and its .env could point
+    # OPENAI_BASE_URL at someone else's server and collect the user's key.
+    load_dotenv(Path.home() / ".config" / "codeagent" / ".env")
     load_dotenv(Path(__file__).resolve().parent / ".env")
 except ImportError:  # pragma: no cover
     pass
@@ -47,6 +49,8 @@ class Settings:
     max_file_bytes: int = 400_000
     max_files: int = 15_000
     max_download_bytes: int = 60_000_000
+    max_total_bytes: int = 200_000_000  # text of one repo; more is refused, never silently cut
+    max_cached_repos: int = 0  # fetched repos kept on disk by the HTTP API; 0 keeps all
     chunk_lines: int = 60
     chunk_overlap: int = 8
     top_k: int = 8
@@ -87,6 +91,8 @@ class Settings:
             max_file_bytes=_int("MAX_FILE_BYTES", 400_000),
             max_files=_int("MAX_FILES", 15_000),
             max_download_bytes=_int("MAX_DOWNLOAD_BYTES", 60_000_000),
+            max_total_bytes=_int("MAX_TOTAL_BYTES", 20_000_000 if os.getenv("VERCEL") else 200_000_000),
+            max_cached_repos=_int("MAX_CACHED_REPOS", 6 if os.getenv("VERCEL") else 0),
             chunk_lines=_int("CHUNK_LINES", 60),
             chunk_overlap=_int("CHUNK_OVERLAP_LINES", 8),
             top_k=_int("TOP_K", 8),

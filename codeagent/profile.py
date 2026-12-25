@@ -47,10 +47,13 @@ def build_profile(index) -> dict:
         if m.endswith("package.json"):
             try:
                 pkg = json.loads(text)
-                deps_text = " ".join({**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})})
+                pkg = pkg if isinstance(pkg, dict) else {}
+                deps = [pkg.get(k) for k in ("dependencies", "devDependencies")]
+                deps_text = " ".join(name for d in deps if isinstance(d, dict) for name in d)
                 ws = pkg.get("workspaces")
-                workspaces += ws if isinstance(ws, list) else (ws or {}).get("packages", [])
-            except ValueError:
+                ws = ws.get("packages") if isinstance(ws, dict) else ws
+                workspaces += [w for w in ([ws] if isinstance(ws, str) else ws if isinstance(ws, list) else []) if isinstance(w, str)]
+            except (ValueError, RecursionError):
                 pass
         for pattern, label in FRAMEWORKS.items():
             if re.search(pattern, deps_text, re.IGNORECASE):

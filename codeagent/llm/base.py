@@ -18,6 +18,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+CALL_TIMEOUT = 90.0  # seconds for one call
 MAX_WAIT = 60  # seconds; providers often say how long to wait on a 429
 RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 
@@ -65,15 +66,26 @@ class LLMClient(ABC):
     max_retries: int = 4
     give_up_at: float | None = None  # time.monotonic(): no retry sleeps past this moment
 
+    def timeout(self) -> float:
+        """Seconds the next call may take."""
+        left = CALL_TIMEOUT if self.give_up_at is None else self.give_up_at - time.monotonic()
+        return max(1.0, min(CALL_TIMEOUT, left))
+
+    def running_out(self, need: float = 60) -> bool:
+        return self.give_up_at is not None and time.monotonic() + need > self.give_up_at
+
     def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> LLMResponse:
         """Call the provider, retrying rate limits / transient errors with exponential backoff."""
         for attempt in range(self.max_retries + 1):
+            if self.running_out(0):
+                raise LLMError("The time limit for this request was reached")
             try:
                 return self._chat(messages, tools)
             except Exception as exc:  # noqa: BLE001 - provider SDKs raise many types
                 status = _status(exc)
                 transient = status in RETRYABLE_STATUS or type(exc).__name__ in (
-                    "APIConnectionError", "APITimeoutError", "ConnectError", "ReadTimeout", "ServerError")
+                    "APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout", "ReadTimeout", "WriteTimeout",
+                    "RemoteProtocolError", "ReadError", "ServerError")
                 if not transient or attempt == self.max_retries:
                     raise LLMError(f"{self.provider} call failed: {exc}") from exc
                 asked = re.search(r"retry\w*[\"': ]{1,5}(?:in |after )?(\d+)(?:\.\d+)?\s?s", str(exc), re.IGNORECASE)

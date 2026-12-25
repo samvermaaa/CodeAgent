@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import hashlib
-import io
+import http.client
 import os
 import re
 import shutil
+import stat
 import subprocess
+import sys
 import tarfile
+import urllib.error
 import urllib.request
+import uuid
+import zlib
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from codeagent.config import Settings
 from codeagent.safety import is_ignored, resolve_inside
@@ -57,29 +63,61 @@ def describe(spec: str, settings: Settings) -> tuple[str, str]:
 
 
 def _git(*args: str, cwd: Path | None = None, timeout: int = 120) -> str:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"}
-    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=timeout, env=env)
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1", "LC_ALL": "C"}
+    # a folder's own .git/config may name a program for git to run on ls-files
+    cmd = [_git_path() or "git", "-c", "core.fsmonitor=false", *args]
+    try:
+        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, encoding="utf-8", errors="surrogateescape",
+                              timeout=timeout, env=env)
+    except subprocess.TimeoutExpired as exc:
+        raise SourceError(f"git took longer than {timeout} seconds") from exc
     if proc.returncode != 0:
-        raise SourceError(proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "git failed")
+        lines = [x.strip() for x in proc.stderr.splitlines() if x.strip()]
+        fatal = [x for x in lines if x.startswith(("fatal:", "error:", "remote: "))]
+        raise SourceError((fatal or lines or ["git failed"])[0])
     return proc.stdout.strip()
 
 
+@lru_cache(maxsize=1)
+def _git_path() -> str | None:
+    """Full path of git; never one lying in the current folder, which Windows would try first."""
+    found = shutil.which("git")
+    return found if found and Path(found).resolve().parent != Path.cwd().resolve() else None
+
+
 def _has_git() -> bool:
-    return shutil.which("git") is not None
+    return _git_path() is not None
+
+
+def remove_tree(path: Path) -> None:
+    """Delete a folder; git marks its object files read-only, which stops a plain rmtree on Windows."""
+    def retry(func, name, _exc) -> None:
+        try:
+            os.chmod(name, stat.S_IWRITE)
+            func(name)
+        except OSError:
+            pass
+
+    if path.exists():
+        shutil.rmtree(path, **{"onexc" if sys.version_info >= (3, 12) else "onerror": retry})
 
 
 def parse_remote(spec: str, settings: Settings) -> tuple[str, str, str | None]:
     """Return (clone_url, display_name, ref) for a remote spec, enforcing the host allowlist."""
-    spec = spec.strip()
+    spec = _with_scheme(spec, settings.allowed_hosts)
     m = GITHUB_SHORT.match(spec)
     if m and not spec.startswith((".", "/", "~")) and not Path(spec).exists():
         owner, repo, ref = m["owner"], m["repo"], m["ref"]
         return f"https://github.com/{owner}/{repo.removesuffix('.git')}", f"{owner}/{repo.removesuffix('.git')}", ref
     ref = None
+    spec = spec.split("?", 1)[0].split("#", 1)[0]
     if "@" in spec.rsplit("/", 1)[-1]:
         spec, ref = spec.rsplit("@", 1)
     if "/tree/" in spec:  # https://github.com/o/r/tree/<ref>
         spec, ref = spec.split("/tree/", 1)
+        ref = ref.strip("/")
+    if ref is not None and not re.fullmatch(r"[^\s\-~^:?*\[\\][^\s~^:?*\[\\]*", ref):
+        raise SourceError(f"{ref!r} is not a valid branch or tag name")
     url = urlparse(spec)
     if url.scheme != "https" or not url.hostname:
         raise SourceError("Only https:// git URLs are supported")
@@ -90,11 +128,21 @@ def parse_remote(spec: str, settings: Settings) -> tuple[str, str, str | None]:
     path = url.path.strip("/").removesuffix(".git")
     if path.count("/") < 1:
         raise SourceError("Expected https://host/<owner>/<repo>")
+    if url.hostname == "github.com":
+        path = "/".join(path.split("/")[:2]).removesuffix(".git")  # drops /issues, /blob/... and the like
     return f"https://{url.hostname}/{path}", path, ref
 
 
+def _with_scheme(spec: str, hosts: tuple[str, ...] = Settings.allowed_hosts) -> str:
+    """`github.com/o/r` and `http://github.com/o/r` mean the https URL."""
+    spec = spec.strip()
+    bare = re.sub(r"^(https?://)?(www\.)?", "", spec)
+    return f"https://{bare}" if bare.split("/", 1)[0] in hosts and not Path(spec).exists() else spec
+
+
 def is_remote(spec: str) -> bool:
-    return spec.startswith("https://") or (bool(GITHUB_SHORT.match(spec)) and not Path(spec).exists())
+    spec = _with_scheme(spec)
+    return "://" in spec or spec.startswith("https://") or (bool(GITHUB_SHORT.match(spec)) and not Path(spec).exists())
 
 
 def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
@@ -104,7 +152,7 @@ def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
             raise SourceError("Local paths are disabled on this server; pass a git URL")
         root = Path(spec).expanduser().resolve()
         if not root.is_dir():
-            raise SourceError(f"Not a directory: {root}")
+            raise SourceError(f"{spec!r} is not a folder here, and not a git URL or owner/repo")
         commit = None
         if _has_git() and (root / ".git").exists():
             try:
@@ -115,59 +163,125 @@ def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
 
     url, name, ref = parse_remote(spec, settings)
     dest = settings.cache_dir / "sources" / hashlib.sha1(f"{url}@{ref}".encode()).hexdigest()[:16]
-    if refresh and dest.exists():
-        shutil.rmtree(dest, ignore_errors=True)
-    if not dest.exists():
+    if refresh or not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".tmp")
-        shutil.rmtree(tmp, ignore_errors=True)
-        if _has_git():
-            args = ["clone", "--depth", "1", "--single-branch", "--no-tags", "-c", "core.symlinks=false"]
-            _git(*args, *(["--branch", ref] if ref else []), url, str(tmp), timeout=300)
-        elif "github.com" in url:
-            _download_github_tarball(url, ref, tmp, settings.max_download_bytes)
-        else:
-            raise SourceError("git is not installed and the host has no tarball fallback")
-        tmp.rename(dest)
+        tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.tmp")
+        try:
+            if _has_git():
+                args = ["clone", "--depth", "1", "--single-branch", "--no-tags", "-c", "core.symlinks=false"]
+                try:
+                    _git(*args, *(["--branch", ref] if ref else []), "--", url, str(tmp), timeout=300)
+                except SourceError as exc:
+                    raise SourceError(_clone_problem(str(exc), name, ref)) from exc
+            elif "github.com" in url:
+                _download_github_tarball(url, ref, tmp, settings)
+            else:
+                raise SourceError("git is not installed and the host has no tarball fallback")
+            _swap_in(tmp, dest, replace=refresh)
+        finally:
+            remove_tree(tmp)
     commit = None
     if (dest / ".git").exists():
-        commit = _git("rev-parse", "HEAD", cwd=dest)
+        try:
+            commit = _git("rev-parse", "HEAD", cwd=dest)
+        except SourceError:  # no commits: list_files finds nothing and says so
+            pass
     elif (dest / ".codeagent-commit").exists():
         commit = (dest / ".codeagent-commit").read_text().strip() or None
     return Source(spec=f"{url}@{ref}" if ref else url, name=name, root=dest, commit=commit, url=url)
 
 
-def _download_github_tarball(url: str, ref: str | None, dest: Path, max_bytes: int) -> None:
-    """No-git fallback (serverless): fetch the codeload tarball and extract it safely."""
+def _clone_problem(message: str, name: str, ref: str | None) -> str:
+    low = message.lower()
+    if "remote branch" in low or "not found in upstream" in low:
+        return f"{name} has no branch or tag named {ref!r}"
+    if any(x in low for x in ("not found", "could not read username", "authentication failed", "terminal prompts disabled",
+                              "not appear to be a git repo", "access denied")):
+        return f"{name} was not found, or it is private"
+    return f"Could not fetch {name}: {message.removeprefix('fatal: ')}"
+
+
+def _swap_in(tmp: Path, dest: Path, replace: bool) -> None:
+    """Put a finished checkout in place. The old one stays until the new one is complete."""
+    if dest.exists():
+        if not replace:  # another process fetched it meanwhile
+            return
+        old = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.tmp")
+        try:
+            dest.rename(old)
+        except OSError as exc:
+            raise SourceError("The cached copy is in use by another program; try again when it is closed") from exc
+        try:
+            tmp.rename(dest)
+        except OSError:
+            old.rename(dest)
+            raise
+        remove_tree(old)
+        return
+    try:
+        tmp.rename(dest)
+    except OSError:
+        if not dest.exists():
+            raise
+
+
+class _Capped:
+    """Reads at most `limit` bytes from a response, then refuses."""
+
+    def __init__(self, raw, limit: int, what: str) -> None:
+        self.raw, self.left, self.message = raw, limit, f"{what} is larger than {limit // 1_000_000} MB"
+
+    def read(self, size: int = -1) -> bytes:
+        data = self.raw.read(size if size >= 0 else self.left + 1)
+        self.left -= len(data)
+        if self.left < 0:
+            raise SourceError(self.message)
+        return data
+
+
+def _download_github_tarball(url: str, ref: str | None, dest: Path, settings: Settings) -> None:
+    """No-git fallback (serverless): fetch the codeload tarball and extract it as it arrives, within limits."""
     owner_repo = urlparse(url).path.strip("/")
-    tar_url = f"https://codeload.github.com/{owner_repo}/tar.gz/{ref or 'HEAD'}"
+    tar_url = f"https://codeload.github.com/{quote(owner_repo)}/tar.gz/{quote(ref or 'HEAD')}"
     req = urllib.request.Request(tar_url, headers={"User-Agent": "codeagent"})
+    written, commit = 0, ""
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310 - host is fixed above
-            data = resp.read(max_bytes + 1)
-    except OSError as exc:
+            dest.mkdir(parents=True)
+            capped = _Capped(resp, settings.max_download_bytes, "The repository archive")
+            with tarfile.open(fileobj=capped, mode="r|gz") as tar:
+                for member in tar:
+                    if member.offset > 20 * settings.max_download_bytes:  # skipped files still have to be unpacked
+                        raise SourceError("The repository is too large when unpacked")
+                    _, _, rel = member.name.partition("/")
+                    if not rel or not member.isfile() or member.size > settings.max_file_bytes or is_ignored(rel):
+                        continue
+                    target = resolve_inside(dest, rel)
+                    if target is None:  # path traversal inside the archive
+                        continue
+                    written += member.size
+                    if written > settings.max_total_bytes * 2:  # binaries count here but are not indexed
+                        raise SourceError(_too_large(settings))
+                    src = tar.extractfile(member)
+                    if src is not None:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(src.read())
+                # git archive stores the commit id as the pax "comment"; the folder name only carries the ref
+                commit = tar.pax_headers.get("comment", "")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise SourceError(f"{owner_repo} was not found, or it is private" + (f", or has no {ref!r}" if ref else "")) from exc
         raise SourceError(f"Could not download {owner_repo}: {exc}") from exc
-    if len(data) > max_bytes:
-        raise SourceError(f"Repository archive is larger than {max_bytes // 1_000_000} MB")
-    dest.mkdir(parents=True)
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        members = tar.getmembers()  # reads the pax global header too
-        # git archive stores the commit id as the pax "comment"; the folder name only carries the ref
-        commit = tar.pax_headers.get("comment", "")
-        if not re.fullmatch(r"[0-9a-f]{40}", commit):
-            commit = ""
-        for member in members:
-            _, _, rel = member.name.partition("/")
-            if not rel or not member.isfile() or is_ignored(rel):
-                continue
-            target = resolve_inside(dest, rel)
-            if target is None:  # path traversal inside the archive
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            src = tar.extractfile(member)
-            if src is not None:
-                target.write_bytes(src.read())
-    (dest / ".codeagent-commit").write_text(commit or "")
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError) as exc:
+        raise SourceError(f"Could not download {owner_repo}: {exc}") from exc
+    except (tarfile.TarError, EOFError, zlib.error) as exc:
+        raise SourceError(f"The archive of {owner_repo} arrived damaged; try again") from exc
+    (dest / ".codeagent-commit").write_text(commit if re.fullmatch(r"[0-9a-f]{40}", commit) else "")
+
+
+def _too_large(settings: Settings) -> str:
+    return (f"This repository has more than {settings.max_total_bytes // 1_000_000} MB of text, over this server's limit. "
+            "Run CodeAgent locally, or raise MAX_TOTAL_BYTES")
 
 
 def list_files(source: Source, settings: Settings) -> list[str]:
@@ -179,7 +293,7 @@ def list_files(source: Source, settings: Settings) -> list[str]:
         rel_paths = [p for p in out.split("\0") if p]
     else:
         rel_paths = _walk_with_gitignore(root)
-    keep = []
+    keep: list[str] = []
     for rel in sorted(set(rel_paths)):
         if rel == ".codeagent-commit" or is_ignored(rel):
             continue
@@ -190,8 +304,8 @@ def list_files(source: Source, settings: Settings) -> list[str]:
         except OSError:
             continue
         keep.append(rel)
-        if len(keep) >= settings.max_files:
-            break
+        if len(keep) > settings.max_files:  # half an index would make "nothing calls this" a lie
+            raise SourceError(f"More than {settings.max_files:,} files to index. Raise MAX_FILES, or point at a subfolder")
     return keep
 
 

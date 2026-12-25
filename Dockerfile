@@ -7,6 +7,6 @@ COPY codeagent ./codeagent
 RUN pip install --no-cache-dir ".[anthropic,mcp]"
 RUN useradd --create-home agent
 USER agent
-ENV CODEAGENT_CACHE=/home/agent/.codeagent EMBEDDER=none
+ENV CODEAGENT_CACHE=/home/agent/.codeagent EMBEDDER=none ALLOW_LOCAL_PATHS=0 MAX_CACHED_REPOS=50
 EXPOSE 8000
 CMD ["codeagent", "serve", "--host", "0.0.0.0", "--port", "8000"]
