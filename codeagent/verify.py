@@ -28,7 +28,7 @@ from typing import Any
 
 from codeagent.chunking import language_for, split_lines
 from codeagent.claims import Citation, Claim, extract_claims
-from codeagent.index import RepoIndex
+from codeagent.index import RepoIndex, tokenize
 from codeagent.llm.base import LLMClient, LLMError, Usage
 from codeagent.profile import is_test_path
 from codeagent.refs import occurrences
@@ -41,6 +41,7 @@ WORKERS = 4
 PACK_CHARS = 9_000  # evidence per claim
 SNIPPET_LINES = 120
 SECOND_LOOK_STEPS = 4
+NO_MODEL = "No model configured; citations exist."
 
 RULES = """Verdicts:
 - "supported": the code shows every part of the claim.
@@ -177,6 +178,12 @@ def mentioned_names(claim: Claim) -> list[str]:
     return out[:6]
 
 
+def _sets(name: str, line: str) -> bool:
+    """Does this line give `name` a value? `x = 1`, `const x: T = 1`, `c.x = 1`, `x := 1`, `x: 1,`"""
+    return bool(re.search(rf"(?<![\w$]){re.escape(name)}\s*(?::=|=(?![=>])|:(?!:)[^=()]*=(?![=>])|:\s*[\w\"'\[{{-])", line)
+                or re.match(rf"\s*(?:const|let|var|static|pub|final|private|public)\b.*\b{re.escape(name)}\b[^=(]*=(?![=>])", line))
+
+
 class Pack:
     """Everything the judge sees for one claim."""
 
@@ -198,6 +205,24 @@ class Pack:
         if self.budget > 2_000 and (not self.snippets or not self.cites):
             for h in index.search(claim.text[:400], k=4):
                 self._add(h.chunk.path, h.chunk.start, min(h.chunk.end, h.chunk.start + 40))
+        self._follow()
+
+    def _follow(self) -> None:
+        """One step further: `distance <= c.MinDistance` settles nothing until you see what MinDistance is set to."""
+        about = set(tokenize(self.claim.text))
+        known = {re.split(r"\.|::", n)[-1] for n in mentioned_names(self.claim)}
+        score: dict[str, int] = {}
+        for _, _, _, text in self.snippets:
+            for name in _CODEY.findall(text):
+                if name not in known and name not in score:
+                    parts = set(tokenize(name)) - {name.lower()}
+                    score[name] = len(parts & about) * 10 - len(parts - about) if len(parts & about) >= 2 else 0
+        for name in sorted((n for n in score if score[n] > 0), key=lambda n: (-score[n], n))[:3]:
+            rows = [o for o in occurrences(self.index, name) if _sets(name, o.text) and not is_test_path(o.path)][:4]
+            if rows:
+                self.facts.append(f"`{name}` (in the code below) is set at " + "; ".join(f"{o.path}:{o.line}: {o.text[:90]}" for o in rows))
+                for o in rows[:2]:
+                    self._add(o.path, o.line - 2, o.line + 2)
 
     def _names(self) -> None:
         for name in mentioned_names(self.claim):
@@ -234,8 +259,7 @@ class Pack:
                 for s in sorted(syms, key=lambda s: is_test_path(s.path))[:2]:
                     self._add(s.path, s.start, min(s.end, s.start + 59))
             elif used:
-                assigned = [o for o in used if re.match(rf"(?:export |const |let |var |static |pub |final |private |self\.|this\.)*"
-                                                        rf"{re.escape(short)}\s*(?::[^=]+)?\s*(?::=|=)(?!=)", o.text)]
+                assigned = [o for o in used if _sets(short, o.text)]
                 rows = "; ".join(f"{o.path}:{o.line}: {o.text[:90]}" for o in (assigned or used)[:5])
                 self.facts.append(f"`{name}` {'is assigned' if assigned else 'is used'} at {rows}")
                 if not self.snippets and used:
@@ -467,6 +491,10 @@ class Verifier:
                 for call in calls:
                     result = json.dumps(box.call(call["name"], call["arguments"]), ensure_ascii=False)
                     messages.append({"role": "tool", "tool_call_id": call["id"], "name": call["name"], "content": result})
+            if len(self._rows(content, batch)) < len(batch) and not self._late():  # prose, or a claim left out
+                messages += [{"role": "assistant", "content": content or "(empty)"},
+                             {"role": "user", "content": f"Now the verdicts for every claim. {FORMAT}"}]
+                content = self._chat(messages).content or content
         except LLMError:
             pass  # keep the first verdicts, softened below
         rows = self._rows(content, batch)
@@ -547,7 +575,7 @@ class Verifier:
             bad = next(x for x in pack.cites if not x["valid"])
             return self._result(c, pack, "miscited", f"{bad['path']}:{bad['start']}-{bad['end']} does not exist in the repository.")
         missing = [f for f in pack.facts if "does not appear anywhere" in f]
-        return self._result(c, pack, "unchecked", missing[0] if missing else "No model configured; citations exist.")
+        return self._result(c, pack, "unchecked", missing[0] if missing else NO_MODEL)
 
     def _result(self, c: Claim, pack: Pack, verdict: str, reason: str, quote: str = "",
                 spot: tuple[str, int, int] | None = None, correction: str = "") -> ClaimResult:
@@ -573,7 +601,7 @@ def to_markdown(report: Report, title: str = "Claim check") -> str:
     n = report.counts
     out = [f"## {title}", "", " · ".join(f"{ICONS[v]} {n[v]} {v}" for v in VERDICTS if n[v]) or "No checkable claims found.", ""]
     order = {"contradicted": 0, "miscited": 1, "unproven": 2, "unchecked": 3}
-    for c in sorted((c for c in report.claims if c.verdict != "supported"), key=lambda c: (order[c.verdict], c.line)):
+    for c in sorted((c for c in report.claims if c.verdict != "supported" and c.reason != NO_MODEL), key=lambda c: (order[c.verdict], c.line)):
         quoted = " ".join(c.text.split())
         out.append(f"- {ICONS[c.verdict]} **{c.verdict}** (line {c.line}): {quoted[:300]}")
         if c.reason:

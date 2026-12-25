@@ -12,6 +12,7 @@ from codeagent.claims import extract_claims, parse_citations
 from codeagent.index import get_index
 from codeagent.llm import LLMResponse, ScriptedLLM, ToolCall
 from codeagent.refs import occurrences
+from tests.conftest import HashEmbedder
 
 LOGIN_400 = 'return {"error": "missing user"}, 400'
 
@@ -171,3 +172,22 @@ def test_cli_verify_exit_codes_and_sarif(repo, settings, tmp_path, monkeypatch):
     result = json.loads(out.read_text(encoding="utf-8"))["runs"][0]["results"][0]
     assert result["ruleId"] == "claim-miscited" and result["locations"][0]["physicalLocation"]["region"]["startLine"] == 1
     assert run("--fail-on", "typo").exit_code == 2
+
+
+def test_an_index_made_without_embeddings_gets_them_when_asked(repo, settings):
+    assert get_index(str(repo), settings, embedder=None).vectors is None
+    assert get_index(str(repo), settings, embedder=HashEmbedder()).vectors is not None
+    assert get_index(str(repo), settings, embedder=None).vectors is not None  # and they are not thrown away
+
+
+def test_evidence_follows_a_name_to_its_default(repo, settings):
+    (repo / "src" / "suggest.py").write_text("DEFAULT_RETRY_LIMIT = 2\n\n\ndef should_retry(count):\n    \"\"\"Retry a few times.\"\"\"\n"
+                                             "    return count < DEFAULT_RETRY_LIMIT\n")
+    pack = V.Pack(extract_claims("The default limit for a retry is five (`src/suggest.py:4-6`).")[0], get_index(str(repo), settings))
+    assert any("src/suggest.py:1: DEFAULT_RETRY_LIMIT = 2" in f for f in pack.facts)
+
+
+@pytest.mark.parametrize("line, yes", [("x = 1", True), ("self.x = 1", True), ("const x: number = 1", True), ("x := 1", True),
+                                       ("x: 3,", True), ("if x == 1", False), ("x => 1", False), ("f(x)", False), ("a <= x", False)])
+def test_lines_that_set_a_value(line, yes):
+    assert V._sets("x", line) is yes

@@ -396,7 +396,8 @@ def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Pr
         embedder = get_embedder(settings)
     existing = load_index(settings, repo_id)
     if existing is not None and not refresh:
-        if not is_stale(existing, settings):
+        embedded = embedder is None or existing.embedder_name == embedder.name or not existing.chunks
+        if embedded and not is_stale(existing, settings):
             existing.attach_embedder(embedder)
             return existing
     source = open_source(spec, settings, refresh=refresh and existing is not None and existing.source.url is not None)

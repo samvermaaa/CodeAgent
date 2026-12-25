@@ -206,8 +206,7 @@ def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files
             raise typer.Exit(2) from exc
     s = _settings(provider=provider, model=model)
     llm = None if static else _llm(s)
-    if static:  # existence checks need no embeddings
-        s = replace(s, embedder="none")
+    s = replace(s, embedder="none")  # keyword search finds the code; embedding a repo first takes a minute on a CPU
     idx = _load(repo, s)
     reports = {}
     for name, text in texts.items():

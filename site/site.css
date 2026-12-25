@@ -62,7 +62,7 @@
 .ui-win__row.is-new { animation: row-in 180ms cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .ui-win__row.is-new { animation: none; } }
-#demo .app { flex: none; height: min(560px, calc(100svh - 300px)); min-height: 440px; }
+#demo .app { flex: none; height: min(680px, calc(100svh - 180px)); min-height: 480px; }
 @media (max-width: 639px) { .ask { padding: 12px 14px; } .answer { padding: 12px 14px 20px; } }
 
 /* how: the facts as plain lines */
