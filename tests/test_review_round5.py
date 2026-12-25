@@ -119,3 +119,18 @@ def test_events_are_valid_sse():
 
     (message,) = asyncio.run(read())
     assert json.loads(message.removeprefix("data: "))["x"] == "a\n\nb" and message.count("\n\n") == 1
+
+
+def test_a_slow_batch_does_not_hold_up_the_second_look_of_another(repo):
+    class Uneven(LLMClient):
+        def _chat(self, messages, tools=None):
+            second = messages[0]["content"] == V.SECOND_LOOK
+            if not second and "case 7" in messages[1]["content"]:
+                time.sleep(0.6)  # the batch with statements 5 to 8
+            return LLMResponse("[" + ",".join(json.dumps({
+                "id": i, "check": "", "verdict": "contradicted", "quote": "return 400", "at": "auth.py:3",
+                "cited_lines_show_it": True, "correction": "400"}) for i in range(1, 9)) + "]")
+
+    text = "\n".join(f"- `login` returns {i} for case {i}." for i in range(1, 9))
+    seen = [(e["claim"]["id"], e["claim"]["second_look"]) for e in V.Verifier(repo, Uneven()).stream(text) if e["type"] == "verdict"]
+    assert seen.index((1, True)) < seen.index((7, False))

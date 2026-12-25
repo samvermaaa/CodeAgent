@@ -168,9 +168,9 @@ form.addEventListener("submit", async (e) => {
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
     for (;;) {
-      // the server says something every 10 seconds, so a long silence means the line is dead
+      // the server says something every 10 seconds, so two minutes of silence mean the line is dead
       let quiet;
-      const { value, done } = await Promise.race([reader.read(), new Promise((_, no) => { quiet = setTimeout(() => no(new TypeError("silent")), 45000); })])
+      const { value, done } = await Promise.race([reader.read(), new Promise((_, no) => { quiet = setTimeout(() => no(new TypeError("silent")), 120000); })])
         .finally(() => clearTimeout(quiet));
       if (done) break;
       buf += dec.decode(value, { stream: true });

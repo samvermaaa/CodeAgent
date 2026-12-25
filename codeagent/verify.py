@@ -21,8 +21,8 @@ import json
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Iterable, Iterator
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote as url_quote
@@ -614,19 +614,12 @@ class Verifier:
             else:
                 results[c.id] = ClaimResult(c.id, c.text, c.line, "unchecked", f"Over the limit of {MAX_CLAIMS} claims per text")
         packs = {c.id: Pack(c, self.index) for c in todo}
-        for stage in ("first", "second"):
-            if stage == "first":
-                batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
-                run: Callable = self._judge
-            else:
-                doubt = [c for c in todo if c.id in results and results[c.id].verdict != "supported"
-                         and results[c.id].verdict != "unchecked"]
-                if not self.second_look or self.llm is None:
-                    break
-                batches, run = [doubt[i:i + 2] for i in range(0, len(doubt), 2)], self._investigate
-            pool = ThreadPoolExecutor(max_workers=WORKERS)
-            try:
-                for job in as_completed([pool.submit(run, b, packs, results) for b in batches]):  # shown as they finish
+        pool = ThreadPoolExecutor(max_workers=WORKERS)
+        try:
+            jobs = {pool.submit(self._judge, todo[i:i + BATCH], packs, results): True for i in range(0, len(todo), BATCH)}
+            while jobs:
+                for job in wait(jobs, return_when=FIRST_COMPLETED).done:  # shown as they finish
+                    first, doubt = jobs.pop(job), []
                     for r in job.result():
                         if r.verdict == "not_a_claim":
                             results.pop(r.id, None)
@@ -634,8 +627,13 @@ class Verifier:
                             continue
                         results[r.id] = r
                         yield {"type": "verdict", "claim": r.to_dict()}
-            finally:  # the reader left, or a job failed: do not start the rest
-                pool.shutdown(wait=False, cancel_futures=True)
+                        if r.verdict not in ("supported", "unchecked"):
+                            doubt.append(packs[r.id].claim)
+                    if first and self.second_look and self.llm is not None:  # at once: one slow batch must not cost the others theirs
+                        for i in range(0, len(doubt), 2):
+                            jobs[pool.submit(self._investigate, doubt[i:i + 2], packs, results)] = False
+        finally:  # the reader left, or a job failed: do not start the rest
+            pool.shutdown(wait=False, cancel_futures=True)
         for c in todo:
             if c.id in results and results[c.id].verdict != "unchecked":
                 self._memo[self._key(c)] = results[c.id]

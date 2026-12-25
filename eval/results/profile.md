@@ -4,32 +4,32 @@ Three pinned repos, BM25 only, no model calls. Flame graphs: `profile.html`.
 
 | Step | Calls | Total ms | ms per call |
 |---|---|---|---|
-| Find references | 60 | 4,051 | 67.5 |
-| Gather evidence for a statement | 121 | 2,673 | 22.1 |
-| Build an index | 3 | 1,883 | 627.8 |
-| First search (builds BM25) | 3 | 682 | 227.4 |
-| grep | 12 | 489 | 40.7 |
-| Check a folder for edits | 3 | 469 | 156.3 |
-| Save it | 3 | 177 | 59.0 |
-| Load a saved index | 3 | 170 | 56.6 |
-| Search | 50 | 26 | 0.5 |
+| Gather evidence for a statement | 121 | 1,662 | 13.7 |
+| Build an index | 3 | 764 | 254.7 |
+| Find references | 60 | 728 | 12.1 |
+| Check a folder for edits | 3 | 265 | 88.3 |
+| First search (builds BM25) | 3 | 184 | 61.3 |
+| grep | 12 | 141 | 11.8 |
+| Load a saved index | 3 | 133 | 44.4 |
+| Save it | 3 | 71 | 23.8 |
+| Search | 50 | 10 | 0.2 |
 
 ## Worst bottlenecks
 
 | # | Function | Step | Own ms | Share of step |
 |---|---|---|---|---|
-| 1 | `refs.py:_parse` | Find references | 2,223 | 55% |
-| 2 | `refs.py:occurrences` | Gather evidence for a statement | 1,760 | 66% |
-| 3 | `chunking.py:__init__` | Build an index | 794 | 42% |
-| 4 | `refs.py:_kind` | Find references | 720 | 18% |
-| 5 | `index.py:warm` | Find references | 514 | 13% |
-| 6 | `safety.py:resolve_inside` | grep | 462 | 95% |
-| 7 | `refs.py:occurrences` | Find references | 459 | 11% |
-| 8 | `sources.py:_git` | Build an index | 433 | 23% |
-| 9 | `index.py:scores` | Gather evidence for a statement | 410 | 15% |
-| 10 | `sources.py:_git` | Check a folder for edits | 408 | 87% |
-| 11 | `chunking.py:_language` | Build an index | 224 | 12% |
-| 12 | `index.py:tokenize` | First search (builds BM25) | 213 | 31% |
-| 13 | `index.py:__init__` | First search (builds BM25) | 213 | 31% |
-| 14 | `index.py:save_index` | Save it | 168 | 95% |
-| 15 | `index.py:load_index` | Load a saved index | 164 | 97% |
+| 1 | `refs.py:occurrences` | Gather evidence for a statement | 856 | 52% |
+| 2 | `index.py:scores` | Gather evidence for a statement | 428 | 26% |
+| 3 | `refs.py:_tree` | Find references | 404 | 55% |
+| 4 | `chunking.py:__init__` | Build an index | 271 | 36% |
+| 5 | `sources.py:_git` | Check a folder for edits | 243 | 92% |
+| 6 | `index.py:warm` | Find references | 220 | 30% |
+| 7 | `sources.py:_git` | Build an index | 208 | 27% |
+| 8 | `chunking.py:_language` | Build an index | 161 | 21% |
+| 9 | `tools.py:hit` | grep | 134 | 95% |
+| 10 | `index.py:load_index` | Load a saved index | 128 | 96% |
+| 11 | `refs.py:occurrences` | Find references | 80 | 11% |
+| 12 | `refs.py:_tree` | Gather evidence for a statement | 76 | 5% |
+| 13 | `chunking.py:split_lines` | Gather evidence for a statement | 76 | 5% |
+| 14 | `index.py:save_index` | Save it | 65 | 91% |
+| 15 | `index.py:__init__` | First search (builds BM25) | 64 | 35% |
