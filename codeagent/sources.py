@@ -11,10 +11,12 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import uuid
 import zlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -209,12 +211,13 @@ def _checkouts(url: str, ref: str | None, settings: Settings) -> list[Path]:
     return sorted((p for p in name.parent.glob(name.name + "*") if p.suffix != ".tmp"), key=lambda p: p.stat().st_mtime)
 
 
-def drop_checkouts(spec: str, settings: Settings, keep: Path | None) -> None:
-    """Delete the checkouts of a repo that no index points at any more."""
+def drop_checkouts(spec: str, settings: Settings, keep: Iterable[Path] = (), older_than: float = 0) -> None:
+    """Delete the checkouts of a repo, except those in `keep` and those fetched in the last `older_than` seconds:
+    another process may be reading them."""
     if is_remote(spec):
         url, _, ref = parse_remote(spec, settings)
         for path in _checkouts(url, ref, settings):
-            if path != keep:
+            if path not in keep and time.time() - path.stat().st_mtime >= older_than:
                 remove_tree(path)
 
 

@@ -217,7 +217,7 @@ def extract_claims(text: str) -> list[Claim]:
             item, start, indent = [m.group(2)], i + 1, len(m.group(1))
             while i + 1 < len(lines) and lines[i + 1].strip() and not _ITEM.match(lines[i + 1]) \
                     and not _FENCE.match(lines[i + 1]) and not _HEADING.match(lines[i + 1]) \
-                    and not lines[i + 1].lstrip().startswith("|"):
+                    and not lines[i + 1].lstrip().startswith(("|", "<!--")):
                 i += 1
                 item.append(lines[i].strip())
             add([(s, start) for s in _sentences(" ".join(item))])

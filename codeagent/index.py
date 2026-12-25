@@ -346,7 +346,7 @@ def prune(settings: Settings, keep: int, lock: Callable[[str], threading.Lock], 
                 if not in_use(spec):
                     remove_tree(d)
                     remove_tree(root)
-                    drop_checkouts(spec, settings, None)
+                    drop_checkouts(spec, settings)
             finally:
                 held.release()
 
@@ -373,6 +373,8 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
     for n, (rel, data) in enumerate(_read_all(source.root, paths)):
         if progress and n % 50 == 0:
             progress("chunking", n, len(paths))
+        if data is None and source.url and not (source.root / rel).exists() and not (source.root / rel).is_symlink():
+            raise SourceError(f"The copy of {source.name} disappeared while it was being read. Try again")
         if data is None or looks_binary(data):
             continue
         size += len(data)
@@ -434,6 +436,10 @@ def _embed_incremental(chunks, files, embedder, previous, progress) -> np.ndarra
     return out
 
 
+_BUILDING: dict[str, threading.Lock] = {}
+CHECKOUT_GRACE_S = 3600  # another process may still be reading a checkout this young
+
+
 def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Progress | None = None,
               embedder: Embedder | None | str = "default") -> RepoIndex:
     """Load the index for a source spec, building (or incrementally refreshing) it when needed."""
@@ -444,6 +450,12 @@ def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Pr
             embedder = get_embedder(settings)
         except (ValueError, ImportError, OSError) as exc:
             raise SourceError(f"The embedder could not be loaded: {exc}") from exc
+    with _BUILDING.setdefault(f"{settings.cache_dir}|{repo_id}", threading.Lock()):  # the second caller gets the first one's index
+        return _get_index(spec, norm, name, repo_id, settings, refresh, progress, embedder)
+
+
+def _get_index(spec: str, norm: str, name: str, repo_id: str, settings: Settings, refresh: bool, progress: Progress | None,
+               embedder: Embedder | None) -> RepoIndex:
     existing = load_index(settings, repo_id)
     if existing is not None and not refresh:
         embedded = embedder is None or existing.embedder_name == embedder.name or not existing.chunks
@@ -457,11 +469,11 @@ def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Pr
             raise SourceError(f"{name} has no text files to index")
         save_index(idx, settings)
     except BaseException:  # refused or failed: leave nothing behind, and the old copy as it was
-        if source.url:
-            drop_checkouts(norm, settings, existing.source.root if existing else None)
+        if source.url and not (existing and existing.source.root == source.root):
+            remove_tree(source.root)
         raise
-    if source.url:
-        drop_checkouts(norm, settings, source.root)
+    if source.url:  # the previous checkout stays too: someone may hold the index that reads it
+        drop_checkouts(norm, settings, [source.root, *([existing.source.root] if existing else [])], CHECKOUT_GRACE_S)
     return idx
 
 

@@ -150,7 +150,11 @@ _PRODUCTS = frozenset("node.js next.js vue.js nuxt.js express.js three.js d3.js 
 def is_citation(c: Citation, index: RepoIndex) -> bool:
     """`bitnami/redis:7` and `node.js:18` look like citations; without such a file they are not."""
     name = c.path.rsplit("/", 1)[-1]
-    return ("." in name or name in _BARE_FILES) and name.lower() not in _PRODUCTS or resolve_path(c.path, index) is not None
+    if resolve_path(c.path, index) is not None:
+        return True
+    if "/" not in c.path and not c.path.startswith(".") and not _FILE_NAME.search(name):  # `imap.host.fr:993`, `retry.max:5`
+        return name in _BARE_FILES
+    return ("." in name or name in _BARE_FILES) and name.lower() not in _PRODUCTS
 
 
 def _not_indexed(c: Citation, index: RepoIndex) -> bool:
@@ -214,8 +218,34 @@ def mentioned_names(claim: Claim) -> list[str]:
 
 
 _FILE_NAME = re.compile(r"\.(?:py|js|jsx|mjs|cjs|ts|tsx|go|rs|java|md|json|toml|ya?ml|txt|rst|css|scss|html|sh|cfg|ini|conf|lock|"
-                        r"xml|sql|env|c|h|cc|cpp|hpp|rb|php|kt|swift)$", re.IGNORECASE)
+                        r"xml|sql|env|c|h|cc|cpp|cxx|hpp|hh|rb|php|kts?|swift|cs|fs|vb|scala|clj|exs?|erl|hs|ml|lua|r|jl|dart|pl|pm|"
+                        r"m|mm|zig|nim|vue|svelte|astro|sass|less|htm|bash|zsh|fish|ps1|bat|cmd|gradle|tf|proto|graphql|gql|prisma|"
+                        r"ipynb|csv|tsv|mdx|adoc|properties|mod|sum|cmake|mk|pyi|pyx|mts|cts|sol|s|asm)$", re.IGNORECASE)
 _NEGATIVE = re.compile(r"\b(no|not|never|nothing|none|nowhere|without|absent|missing|remov\w+|lacks?|cannot)\b|n't\b", re.IGNORECASE)
+_USE = (r"(?:us(?:e|es|ed|ing)|call(?:s|ed)?|defin(?:e|es|ed)|declar(?:e|es|ed)|exist(?:s|ed)?|appears?|contain(?:s|ed)?|hav(?:e|ing)|"
+        r"has|includ(?:e|es|ed)|import(?:s|ed)?|referenc(?:e|es|ed)|export(?:s|ed)?|provid(?:e|es|ed)|expos(?:e|es|ed)|ship(?:s|ped)?|"
+        r"implement(?:s|ed)?|present|found|invok(?:e|es|ed)|mention(?:s|ed)?|need(?:s|ed)?|part)")
+_NOT = r"(?:not|never|no longer|cannot|\w+n't)"
+
+
+def _denies(said: str, name: str) -> bool | None:
+    """Does the sentence say that `name` does not exist or is not used? None when that is not clear.
+
+    "`refresh_token` never expires" says it exists; "nothing calls `refresh_token`" and "`refresh_token` was dropped" do not."""
+    said = said.replace("`", "").replace("*", "")
+    at = said.find(name)
+    if at < 0:
+        return None
+    before, after = re.split(r"[,;:.]\s", said[:at])[-1], re.split(r"[,;:.](?:\s|$)", said[at + len(name):])[0]
+    if re.search(rf"\b(?:no|nothing|nobody|none|nowhere|zero|lacks?|{_NOT}(?: \w+)? {_USE})\b", before, re.IGNORECASE):
+        return True
+    if re.match(rf"\W*(?:\w+ )?(?:{_NOT}(?: \w+)? {_USE}\b|(?:is|are|was|were|has been|have been|got) (?:\w+ )?(?:unused|dead|gone|missing|"
+                r"absent|undefined|undeclared|removed|dropped|deleted|unreferenced)\b|has (?:no|zero) (?:calls?|callers?|uses?|usages?|"
+                r"references?|definition)\b|(?:does|do) not exist)", after, re.IGNORECASE):
+        return True
+    return None if _NEGATIVE.search(before) else False
+
+
 _ABOUT_USE = re.compile(r"\b(call|invo|us(e|ed|es|ing)\b|run|trigger|schedul|regist|referenc|import|defin|declar|locat|live|unused|"
                         r"dead|execut|start|fire|delegat|depend|every|exist|contain|has\b|have\b)", re.IGNORECASE)
 
@@ -280,7 +310,8 @@ class Pack:
         if kind == "cite":
             return False
         if kind == "absent":  # it proves "there is no X", and refutes "X does this"
-            return (verdict == "supported") == bool(_NEGATIVE.search(said))
+            denies = _denies(said, self.facts[n - 1].split("`")[1])
+            return denies is not None and (verdict == "supported") == denies
         if verdict == "supported" and not set(re.findall(r"\d+", said)) <= set(re.findall(r"\d+", self.facts[n - 1])):
             return False  # "uses SHA-512" is not shown by a list of callers
         return kind == "value" or bool(_ABOUT_USE.search(said))
@@ -454,10 +485,20 @@ def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str], claim: st
         got = _locate(pieces, paths, named, near, index, claim) if len(pieces) > 1 else None
         if got is None and len(pieces) > 1 and _linked(raw):
             found = [_locate([p], paths, named, near, index, claim) for p in pieces]
-            if all(found):
+            if all(found) and not any(f.prose for f in found) and not _only_in_comment(claim, *_code_and_text(found, index)):
                 got = next((f for f in found if f.proof), found[0])
                 got.text = "\n".join(split_lines(index.read(got.path) or "")[got.start - 1:got.end])
     return got
+
+
+def _code_and_text(quotes: list[Quote], index: RepoIndex) -> tuple[str, str]:
+    """The lines of the quotes without comments, and as they are."""
+    code, text = [], []
+    for q in quotes:
+        whole = index.read(q.path) or ""
+        code += _code_only(index, q.path, whole).split("\n")[q.start - 1:q.end]
+        text += whole.split("\n")[q.start - 1:q.end]
+    return "\n".join(code), "\n".join(text)
 
 
 def _linked(pieces: list[str]) -> bool:
@@ -508,7 +549,8 @@ def _is_proof(real: str, shown: str, lines: list[str], pointed: bool) -> bool:
     whole_line = any(real == _squash(x) for x in lines)
     if any(w.lower() not in _CODE_WORDS for w in re.findall(r"(?:[^\W\d]|\$)[\w$]*", shown)):
         return len(real) >= 12 or len(real) >= 5 and (whole_line or bool(re.search(r"\w\s*[:=]\s*[\w\"']", shown)))
-    return whole_line and pointed and len(real) >= 8 and len(re.findall(r"\w+|\[\]|\{\}", shown)) >= 2
+    whole = whole_line or real == _squash("".join(lines))  # `if not user:` and `return 400` on the next line
+    return whole and pointed and any(len(_squash(x)) >= 8 and len(re.findall(r"\w+|\[\]|\{\}", x)) >= 2 for x in lines)
 
 
 def _only_in_comment(claim: str, code: str, text: str) -> bool:

@@ -56,17 +56,18 @@ function render(md, citations) {
   const byKey = new Map(citations.map((c) => [`${c.path}:${c.start}`, c]));
   const find = (p, a) => byKey.get(`${p}:${a}`) || citations.find((x) => x.path.endsWith("/" + p) && x.start === +a);
   const cite = (txt) => txt.replace(/([^\s`"':,;&]+):(\d+)(?:-(\d+))?/g, (m, path, a) => {
-    let p = path, c;
-    while (!(c = find(p, a)) && /^[(\[]/.test(p)) p = p.slice(1); // "(src/a.py:3" but also "[slug]/page.tsx:3"
-    if (!c) return m;
-    const label = m.slice(path.length - p.length);
-    return m.slice(0, path.length - p.length) + chip(c, label);
+    for (let k = 0; k < path.length; k++) { // "(src/a.py:3" and "see—src/a.py:3", but also "[slug]/page.tsx:3"
+      const c = !(k && /[\w./@-]/.test(path[k - 1])) && find(path.slice(k), a);
+      if (c) return m.slice(0, k) + chip(c, m.slice(k));
+    }
+    return m;
   });
   const chip = (c, label) => {
     if (!c.valid) return `<span class="cite is-bad" title="Not found in the repo">${label}</span>`;
     return c.url ? `<a class="cite" href="${esc(c.url)}" target="_blank" rel="noopener">${label}</a>` : `<span class="cite">${label}</span>`;
   };
-  const inline = (t) => marks(t, cite);
+  const link = /\[([^\[\]\n]+)\]\(([^()\s]+:\d+(?:-\d+)?)\)/g; // [src/a.py:3](src/a.py:3)
+  const inline = (t) => marks(t.replace(link, (_, label, to) => (label.replace(/`/g, "") === to ? to : `${label} (${to})`)), cite);
   const out = [];
   const blocks = md.replace(/\r/g, "").split(/```/);
   blocks.forEach((blk, i) => {

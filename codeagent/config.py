@@ -43,10 +43,10 @@ def _int(name: str, default: int) -> int:
 class Settings:
     llm_provider: str = "gemini"
     llm_model: str = ""
-    gemini_api_key: str = ""
-    openai_api_key: str = ""
+    gemini_api_key: str = field(default="", repr=False)
+    openai_api_key: str = field(default="", repr=False)
     openai_base_url: str | None = None
-    anthropic_api_key: str = ""
+    anthropic_api_key: str = field(default="", repr=False)
     embedder: str = "auto"  # auto | none | local | openai | gemini
     embedding_model: str = ""
     cache_dir: Path = field(default_factory=_default_cache)
@@ -61,7 +61,7 @@ class Settings:
     max_steps: int = 8
     allow_local_paths: bool = True
     allowed_hosts: tuple[str, ...] = ("github.com", "gitlab.com", "bitbucket.org", "codeberg.org")
-    api_key: str = ""  # if set, the HTTP API requires `Authorization: Bearer <api_key>`
+    api_key: str = field(default="", repr=False)  # if set, the HTTP API requires `Authorization: Bearer <api_key>`
 
     @property
     def model(self) -> str:

@@ -57,8 +57,9 @@ def test_a_refused_repo_leaves_nothing_on_disk(upstream):
     assert checkouts(s) == []
 
 
-def test_refresh_fetches_again_even_without_an_index(upstream):
+def test_refresh_fetches_again_even_without_an_index(upstream, monkeypatch):
     files, s = upstream
+    monkeypatch.setattr(I, "CHECKOUT_GRACE_S", 0)
     I.delete_index(s, I.get_index("o/r", s).source.repo_id)
     files["a.py"] = "def f():\n    return 2\n"
     assert "return 2" in I.get_index("o/r", s, refresh=True).read("a.py")
