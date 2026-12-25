@@ -302,12 +302,12 @@ def _stream(events) -> StreamingResponse:
                     break
                 put(message)
                 n += 1
+            put(None)
         except RuntimeError:  # the server is shutting down: its event loop is closed
             return
         finally:
             source.close()
             logger.info("stream %s after %d events, %.1f s", "abandoned" if gone.is_set() else "done", n, time.monotonic() - t0)
-        put(None)
 
     async def run():  # async, so that Starlette ends it at once when the reader leaves
         loop, out = asyncio.get_running_loop(), asyncio.Queue()
