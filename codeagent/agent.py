@@ -23,12 +23,12 @@ from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from codeagent.claims import extract_claims, parse_citations
+from codeagent.claims import extract_claims, parse_citations, strip_citations
 from codeagent.index import RepoIndex
 from codeagent.llm.base import LLMClient, LLMError, Usage
 from codeagent.profile import build_profile, profile_text
 from codeagent.tools import SCHEMAS, Toolbox
-from codeagent.verify import Verifier, check_citation
+from codeagent.verify import Verifier, check_citation, is_citation
 
 SYSTEM_PROMPT = """You are CodeAgent, a senior software engineer answering questions about one code repository. \
 You can only read the repository, through the tools provided.
@@ -108,6 +108,8 @@ def verify_citations(answer: str, index: RepoIndex, evidence: dict[str, list[tup
     """Each distinct citation with valid / grounded / coverage and a link to the exact commit."""
     seen: dict[tuple, dict] = {}
     for c in parse_citations(answer):
+        if not is_citation(c, index):
+            continue
         r = check_citation(c, index, evidence)
         seen.setdefault((r["path"], r["start"], r["end"]), r)
     return list(seen.values())
@@ -209,7 +211,7 @@ def stream_agent(question: str, index: RepoIndex, llm: LLMClient, max_steps: int
                     again = ev["report"]
                 else:
                     events.append(ev)
-            if _bad(again) < _bad(check) and again["counts"]["unchecked"] <= check["counts"]["unchecked"]:
+            if not verifier._late() and _bad(again) < _bad(check) and again["counts"]["unchecked"] <= check["counts"]["unchecked"]:
                 answer, repaired, check = fixed, True, again
                 citations = verify_citations(answer, index, toolbox.evidence)
                 yield {"type": "answer", "text": answer, "citations": citations, "repaired": True}
@@ -225,6 +227,11 @@ def stream_agent(question: str, index: RepoIndex, llm: LLMClient, max_steps: int
 
 def _bad(report: dict[str, Any]) -> int:
     return report["counts"]["contradicted"] + report["counts"]["miscited"]
+
+
+def _bare(text: str) -> str:
+    """Letters and digits only, without citations: a moved comma or backtick is not a changed statement."""
+    return re.sub(r"[\W_]+", "", strip_citations(text)).lower()
 
 
 def _repair(answer: str, wrong: list[dict], index: RepoIndex, verifier: Verifier, toolbox: Toolbox) -> str | None:
@@ -252,8 +259,8 @@ def _repair(answer: str, wrong: list[dict], index: RepoIndex, verifier: Verifier
     # only the flagged statements may change: a refusal, a summary or a rewrite is worse than the marked draft
     flagged = {c["text"] for c in wrong}
     keep = [c.text for c in extract_claims(answer) if c.text not in flagged]
-    now = {c.text for c in extract_claims(text)}
-    if not now or text == answer.strip() or sum(k in now for k in keep) < 0.7 * len(keep):
+    now = _bare(text)
+    if not extract_claims(text) or text == answer.strip() or sum(_bare(k) in now for k in keep) < 0.7 * len(keep):
         return None
     return text
 

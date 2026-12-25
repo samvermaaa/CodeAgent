@@ -65,8 +65,3 @@ def test_only_lines_that_were_shown_count_as_evidence(tb):
     assert coverage((15, 30), tb.evidence["src/auth.py"], tb.index.read("src/auth.py").split("\n")) < 1
     tb.call("read_file", {"path": "src/auth.py", "start": 15, "end": 30})
     assert coverage((15, 30), tb.evidence["src/auth.py"], tb.index.read("src/auth.py").split("\n")) == 1
-
-
-def test_slow_regexes_are_refused_or_searched_as_text(tb):
-    out = tb.call("grep", {"pattern": "(a+)+$"})
-    assert out.get("note") or out.get("error")

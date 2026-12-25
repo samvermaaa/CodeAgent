@@ -13,7 +13,9 @@ def to_anthropic(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, An
     for m in messages:
         if m["role"] == "system":
             continue
-        if m["role"] == "assistant":
+        if m["role"] == "assistant" and m.get("raw") and m.get("tool_calls"):
+            out.append({"role": "assistant", "content": m["raw"]})  # with its thinking blocks, unchanged and in order
+        elif m["role"] == "assistant":
             blocks: list[dict[str, Any]] = [{"type": "text", "text": m["content"]}] if m.get("content") else []
             blocks += [{"type": "tool_use", "id": tc["id"], "name": tc["name"], "input": tc["arguments"]}
                        for tc in m.get("tool_calls") or []]
@@ -42,11 +44,15 @@ class AnthropicClient(LLMClient):
         self.model = model
 
     def _chat(self, messages, tools):
+        from codeagent.tools import SCHEMAS
+
         system, msgs = to_anthropic(messages)
-        kwargs: dict[str, Any] = {"model": self.model, "max_tokens": 4096, "messages": msgs,
+        kwargs: dict[str, Any] = {"model": self.model, "max_tokens": 8192, "messages": msgs,
                                   "timeout": self.timeout()}
         if system:
             kwargs["system"] = system
+        if not tools and any(m.get("tool_calls") for m in messages):  # earlier calls need their definitions
+            tools, kwargs["tool_choice"] = SCHEMAS, {"type": "none"}
         if tools:
             kwargs["tools"] = [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]}
                                for t in tools]
@@ -54,4 +60,4 @@ class AnthropicClient(LLMClient):
         texts = [b.text for b in resp.content if b.type == "text"]
         calls = [ToolCall(b.id, b.name, dict(b.input or {})) for b in resp.content if b.type == "tool_use"]
         return LLMResponse("\n".join(texts) or None, calls,
-                           Usage(resp.usage.input_tokens, resp.usage.output_tokens))
+                           Usage(resp.usage.input_tokens, resp.usage.output_tokens), raw=resp.content)

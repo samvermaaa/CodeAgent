@@ -10,9 +10,12 @@ safe file reads and the health report over any repo.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from functools import wraps
 
 from codeagent.config import get_settings
 from codeagent.index import RepoIndex, get_index, is_stale
+from codeagent.llm.base import LLMError
 from codeagent.tools import Toolbox
 
 MAX_PACKS = 12  # claims returned per call when the client's model has to judge
@@ -20,6 +23,7 @@ MAX_PACKS = 12  # claims returned per call when the client's model has to judge
 
 def build_server(default_repo: str | None = None):
     from mcp.server import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
 
     server = MCPServer("codeagent", instructions=(
         "Code search and analysis over a git repository. Pass `repo` as a local path, git URL or GitHub "
@@ -36,43 +40,55 @@ def build_server(default_repo: str | None = None):
             loaded[target] = get_index(target, s)
         return loaded[target]
 
+    def tool(description: str) -> Callable:
+        """A tool whose errors reach the client as text instead of "Error executing tool"."""
+        def add(fn: Callable) -> Callable:
+            @wraps(fn)
+            def run(*args, **kwargs):
+                try:
+                    return fn(*args, **kwargs)
+                except (ValueError, OSError, LLMError) as exc:  # SourceError is a ValueError
+                    raise ToolError(str(exc)) from exc
+            return server.tool(description=description)(run)
+        return add
+
     def _tools(repo: str | None) -> Toolbox:
         return Toolbox(_index(repo), top_k=get_settings().top_k)
 
     def _run(repo: str | None, name: str, args: dict) -> str:
         return json.dumps(_tools(repo).call(name, args), ensure_ascii=False)
 
-    @server.tool(description="Hybrid semantic + keyword search; returns chunks with path:start-end.")
+    @tool(description="Hybrid semantic + keyword search; returns chunks with path:start-end.")
     def search_code(query: str, repo: str | None = None, k: int = 8, path_prefix: str | None = None) -> str:
         return _run(repo, "search_code", {"query": query, "k": k, "path_prefix": path_prefix})
 
-    @server.tool(description="Find where a function/class/method/type is defined.")
+    @tool(description="Find where a function/class/method/type is defined.")
     def find_symbol(name: str, repo: str | None = None) -> str:
         return _run(repo, "find_symbol", {"name": name})
 
-    @server.tool(description="Find usages of an identifier (definitions excluded).")
+    @tool(description="Find usages of an identifier (definitions excluded).")
     def find_references(name: str, repo: str | None = None) -> str:
         return _run(repo, "find_references", {"name": name})
 
-    @server.tool(description="Regex search across indexed files.")
+    @tool(description="Regex search across indexed files.")
     def grep(pattern: str, repo: str | None = None, path_glob: str | None = None) -> str:
         return _run(repo, "grep", {"pattern": pattern, "path_glob": path_glob})
 
-    @server.tool(description="Read numbered lines of an indexed file (max 250 per call).")
+    @tool(description="Read numbered lines of an indexed file (max 250 per call).")
     def read_file(path: str, repo: str | None = None, start_line: int = 1, end_line: int | None = None) -> str:
         return _run(repo, "read_file", {"path": path, "start_line": start_line, "end_line": end_line})
 
-    @server.tool(description="Check statements about the repo against its code before you show them to the user: your own "
+    @tool(description="Check statements about the repo against its code before you show them to the user: your own "
                              "answer, a README, a PR description. Returns supported / contradicted / miscited / unproven "
                              "per statement with the deciding code. Cite code as path:start-end in the text.")
     def verify_answer(text: str, repo: str | None = None) -> str:
         return _verify(text[:20_000], _index(repo))
 
-    @server.tool(description="Languages, frameworks, packages, entry points and layout of the repo.")
+    @tool(description="Languages, frameworks, packages, entry points and layout of the repo.")
     def repo_overview(repo: str | None = None) -> str:
         return _run(repo, "repo_overview", {})
 
-    @server.tool(description="Static health report (complexity, hotspots, risky patterns, secrets) as Markdown.")
+    @tool(description="Static health report (complexity, hotspots, risky patterns, secrets) as Markdown.")
     def assess_repo(repo: str | None = None) -> str:
         from codeagent.assess import assess, to_markdown
 

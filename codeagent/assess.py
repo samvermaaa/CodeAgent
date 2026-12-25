@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from collections import Counter
 from dataclasses import dataclass
+from urllib.parse import quote
 
+from codeagent.chunking import language_for
 from codeagent.index import RepoIndex
 from codeagent.llm.base import LLMClient
 from codeagent.profile import build_profile, is_test_path
+from codeagent.sources import SourceError, _git
 
 LONG_FUNCTION_LINES = 80
 COMPLEX_THRESHOLD = 15
@@ -76,18 +78,18 @@ TODO_RE = re.compile(r"\b(TODO|FIXME|HACK|XXX)\b")
 COMMENT_PREFIXES = ("#", "//", "*", "/*", "--")
 
 
-def _redact(line: str) -> str:
+def _redact(line: str, secrets: list[tuple[int, int]]) -> str:
+    for start, end in sorted(secrets, reverse=True):
+        keep = 4 if end - start > 12 else 0
+        line = line[:start + keep] + "••••••" + line[end:]
     return re.sub(r"([A-Za-z0-9_\-+/=]{4})[A-Za-z0-9_\-+/=]{8,}", r"\1••••••", line.strip())[:160]
 
 
 def scan(index: RepoIndex) -> tuple[list[dict], list[dict]]:
     """Rule findings and TODO markers, with path:line evidence."""
     findings, todos = [], []
-    lang_of = {}
-    for c in index.chunks:
-        lang_of.setdefault(c.path, c.lang)
     for path in index.files:
-        lang = lang_of.get(path, "")
+        lang = language_for(path)
         text = index.read(path) or ""
         is_example = path.lower().endswith((".example", ".sample", ".template", ".md"))
         rules = [r for r in RULES if (r.langs is None or lang in r.langs) and not (r.secret and is_example)]
@@ -97,6 +99,7 @@ def scan(index: RepoIndex) -> tuple[list[dict], list[dict]]:
             stripped = line.lstrip()
             if TODO_RE.search(line) and stripped.startswith(COMMENT_PREFIXES):
                 todos.append({"path": path, "line": n, "text": stripped[:140]})
+            first, secrets = len(findings), []
             for rule in rules:
                 m = rule.pattern.search(line)
                 if not m:
@@ -105,9 +108,14 @@ def scan(index: RepoIndex) -> tuple[list[dict], list[dict]]:
                     continue
                 if rule.id == "secret.assignment" and _PLACEHOLDER.search(m.group(2)):
                     continue
+                if rule.secret:
+                    secrets.append(m.span(2 if rule.id == "secret.assignment" else 0))
                 findings.append({"rule": rule.id, "title": rule.title, "severity": rule.severity, "path": path,
-                                 "line": n, "snippet": _redact(line) if rule.secret else stripped[:160],
+                                 "line": n, "snippet": stripped[:160],
                                  "help": rule.help, "in_tests": is_test_path(path)})
+            if secrets:  # hidden in every finding on this line, whichever rule made it
+                for f in findings[first:]:
+                    f["snippet"] = _redact(line, secrets)
     order = {"high": 0, "medium": 1, "low": 2}
     findings.sort(key=lambda f: (order[f["severity"]], f["in_tests"], f["path"], f["line"]))
     return findings, todos
@@ -118,9 +126,8 @@ def git_churn(index: RepoIndex, max_commits: int = 1000) -> Counter[str]:
     if not (root / ".git").exists() or (root / ".git" / "shallow").exists():
         return Counter()
     try:
-        out = subprocess.run(["git", "log", f"-n{max_commits}", "--format=", "--name-only", "--no-renames"],
-                             cwd=root, capture_output=True, text=True, timeout=60).stdout
-    except (OSError, subprocess.TimeoutExpired):
+        out = _git("log", f"-n{max_commits}", "--format=", "--name-only", "--no-renames", cwd=root, timeout=60)
+    except (OSError, SourceError):
         return Counter()
     return Counter(p for p in out.splitlines() if p in index.files)
 
@@ -252,7 +259,7 @@ def to_sarif(r: dict) -> dict:
                                            "help": {"text": by_id[i].help},
                                            "defaultConfiguration": {"level": level[by_id[i].severity]}} for i in used]}},
             "results": [{"ruleId": f["rule"], "level": level[f["severity"]], "message": {"text": f"{f['title']}: {f['help']}"},
-                         "locations": [{"physicalLocation": {"artifactLocation": {"uri": f["path"]},
+                         "locations": [{"physicalLocation": {"artifactLocation": {"uri": quote(f["path"])},
                                                              "region": {"startLine": f["line"]}}}]}
                         for f in r["findings"]],
         }],

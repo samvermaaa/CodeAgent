@@ -35,6 +35,7 @@ from codeagent.sources import (
     SourceError,
     _too_large,
     describe,
+    drop_checkouts,
     list_files,
     make_repo_id,
     open_source,
@@ -321,6 +322,8 @@ def list_indexes(settings: Settings) -> list[dict]:
             meta = json.loads((d / "meta.json").read_text())
         except (OSError, ValueError):
             continue
+        if not settings.allow_local_paths and not meta["source"]["url"]:
+            continue
         out.append({"repo_id": d.name, "name": meta["source"]["name"], "spec": meta["source"]["spec"],
                     "commit": meta["source"]["commit"], "embedder": meta["embedder"], **meta["stats"]})
     return out
@@ -343,6 +346,7 @@ def prune(settings: Settings, keep: int, lock: Callable[[str], threading.Lock], 
                 if not in_use(spec):
                     remove_tree(d)
                     remove_tree(root)
+                    drop_checkouts(spec, settings, None)
             finally:
                 held.release()
 
@@ -436,18 +440,28 @@ def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Pr
     norm, name = describe(spec, settings)
     repo_id = make_repo_id(name, norm)
     if embedder == "default":
-        embedder = get_embedder(settings)
+        try:
+            embedder = get_embedder(settings)
+        except (ValueError, ImportError, OSError) as exc:
+            raise SourceError(f"The embedder could not be loaded: {exc}") from exc
     existing = load_index(settings, repo_id)
     if existing is not None and not refresh:
         embedded = embedder is None or existing.embedder_name == embedder.name or not existing.chunks
         if embedded and not is_stale(existing, settings):
             existing.attach_embedder(embedder)
             return existing
-    source = open_source(spec, settings, refresh=refresh and existing is not None and existing.source.url is not None)
-    idx = build_index(source, settings, embedder, existing, progress)
-    if not idx.files:
-        raise SourceError(f"{name} has no text files to index")
-    save_index(idx, settings)
+    source = open_source(spec, settings, refresh=refresh)
+    try:
+        idx = build_index(source, settings, embedder, existing, progress)
+        if not idx.files:
+            raise SourceError(f"{name} has no text files to index")
+        save_index(idx, settings)
+    except BaseException:  # refused or failed: leave nothing behind, and the old copy as it was
+        if source.url:
+            drop_checkouts(norm, settings, existing.source.root if existing else None)
+        raise
+    if source.url:
+        drop_checkouts(norm, settings, source.root)
     return idx
 
 

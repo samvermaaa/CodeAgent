@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 # `path:12`, `path:12-40`, `path:12-14, 20`, `path:L12-L40`, `path#L12-L40`, `path:12:5` (line:column).
 # Only the line part is a regex; the path is read backwards from it, so no input makes this quadratic.
 _RANGE = r"\d{1,7}(?:\s?[-–]\s?L?\d{1,7})?"
-_LINES = re.compile(rf"(?::L?|#L)({_RANGE}(?:,\s?{_RANGE}(?!\d|\s+[a-z]))*)(?::\d{{1,4}})?(?![\w:])")
+_LINES = re.compile(rf"(?::L?|#L)({_RANGE}(?:,\s?{_RANGE}(?!\d|\s+[a-z]))*)(?::\d{{1,4}})?(?!\w|:\w|\s?[-–]\d)")
 _PATH_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./@[]()+-$~")
-_HOST = re.compile(r"^(?:[\w-]+\.)+(?:com|org|net|io|dev|ai|app|co|cloud|local|internal)$|^[\d.]+$|^localhost$", re.IGNORECASE)
+_HOST = re.compile(r"^(?:[\w-]+\.)+(?:com|org|net|io|dev|ai|app|co|cloud|local|internal|co\.[a-z]{2})$|^[\d.]+$|^localhost$", re.IGNORECASE)
 _BARE_FILES = frozenset("Makefile Dockerfile Jenkinsfile Procfile Gemfile Rakefile LICENSE".split())
 _URL = re.compile(r"https?://\S+")
 _FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")
@@ -46,14 +46,15 @@ def _find_citations(text: str) -> list[tuple[int, int, str, str]]:
     text = _URL.sub(lambda u: " " * len(u.group()), text)
     out = []
     for m in _LINES.finditer(text):
-        i = m.start()
-        while i > 0 and m.start() - i < 200 and text[i - 1] in _PATH_CHARS:
+        end = m.start() - (text[m.start() - 1:m.start()] == "`")  # `src/a.py`:12
+        i = end
+        while i > 0 and end - i < 200 and text[i - 1] in _PATH_CHARS:
             i -= 1
         if i > 1 and text[i - 1] == ":" and text[i - 2].isalpha() and (i == 2 or not text[i - 3].isalnum()):
             i -= 2  # a Windows drive
         elif i > 0 and (text[i - 1].isalnum() or text[i - 1] == ":"):
             continue  # the tail of something longer
-        raw = text[i:m.start()]
+        raw = text[i:end]
         # `[src/a.py`, `(see(src/a.py`, `[a.py](src/a.py`: the path starts after the last bracket left open
         opened: list[int] = []
         begin = 0
@@ -67,11 +68,13 @@ def _find_citations(text: str) -> list[tuple[int, int, str, str]]:
                     begin = k + 1
         begin = max(begin, opened[-1] + 1 if opened else 0)
         path = raw[begin:].lstrip("-+")
+        if path.startswith("(") and path.endswith(")"):  # [a.py](src/a.py):12
+            path = path[1:-1]
         name = path.rsplit("/", 1)[-1]
         first = path.split("/", 1)[0]
         is_file = bool(re.search(r"\.[A-Za-z]\w{0,9}$", name)) or name in _BARE_FILES or ("/" in path and bool(name))
         if is_file and not _HOST.match(first):
-            out.append((m.start() - len(path), m.end(), path, m.group(1)))
+            out.append((end - len(path) - (raw[-1:] == ")" and path[-1:] != ")"), m.end(), path, m.group(1)))
     return out
 
 
@@ -182,7 +185,11 @@ def extract_claims(text: str) -> list[Claim]:
                 i += 1
         elif not line.strip():
             flush()
-        elif line.lstrip().startswith(("<!--", "[![", "![", "<")) and not para:
+        elif line.lstrip().startswith("<!--"):  # a comment, often a template's hints, up to its end
+            flush()
+            while "-->" not in lines[i] and any("-->" in x for x in lines[i + 1:i + 200]):
+                i += 1
+        elif line.lstrip().startswith(("[![", "![", "<")) and not para:
             pass  # comments, badges, images, raw HTML
         elif m := _HEADING.match(line):
             flush()

@@ -147,7 +147,8 @@ def chunk_file(path: str, text: str, max_lines: int = 60, overlap: int = 8) -> t
     parser = _parser(lang)
     if parser is not None:
         try:
-            return _CodeChunker(path, lang, text, lines, max_lines, overlap, parser).run()
+            chunks, symbols = _CodeChunker(path, lang, text, lines, max_lines, overlap, parser).run()
+            return chunks or list(window_chunks(path, lines, 1, len(lines), max_lines, overlap, lang, "module", "")), symbols
         except RecursionError:  # pathological nesting: fall back to windows
             pass
     kind = TEXT_KIND_BY_EXT.get(PurePosixPath(path).suffix.lower(), "code" if lang in LANG_BY_EXT.values() else "text")

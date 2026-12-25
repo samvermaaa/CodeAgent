@@ -12,8 +12,11 @@ from __future__ import annotations
 import fnmatch
 import inspect
 import re
+import time
 from collections import defaultdict
 from typing import Any
+
+import regex
 
 from codeagent.chunking import split_lines
 from codeagent.index import RepoIndex
@@ -24,6 +27,7 @@ from codeagent.safety import is_ignored, resolve_inside
 MAX_READ_LINES = 250
 MAX_GREP_RESULTS = 60
 MAX_PATTERN = 300
+GREP_SECONDS = 5  # for one search over the whole repo
 MAX_LINE = 1000  # characters shown of one line
 MAX_RESULT_CHARS = 12_000  # what one tool call may put in front of the model
 HIT_LINES = 45  # lines shown per search hit
@@ -90,42 +94,6 @@ TOOL_NAMES = frozenset(s["name"] for s in SCHEMAS)
 
 class ToolError(ValueError):
     pass
-
-
-def _is_risky(pattern: str) -> bool:
-    """Can this regex take exponential time? A repeat around another repeat or an alternation, or many open repeats."""
-    try:
-        from re import _parser as sre  # Python 3.11+
-    except ImportError:
-        import sre_parse as sre
-    open_repeats = 0
-
-    def walk(items, inside: bool) -> bool:
-        nonlocal open_repeats
-        for op, arg in items:
-            name = str(op)
-            if name in ("MAX_REPEAT", "MIN_REPEAT", "POSSESSIVE_REPEAT"):
-                lo, hi, sub = arg
-                varies = hi > 8 and hi != lo
-                open_repeats += varies
-                if (inside and hi != lo) or walk(sub, inside or varies):
-                    return True
-            elif name == "BRANCH":
-                if inside or any(walk(branch, inside) for branch in arg[1]):
-                    return True
-            elif name == "SUBPATTERN":
-                if walk(arg[-1], inside):
-                    return True
-            elif name in ("ASSERT", "ASSERT_NOT"):
-                if walk(arg[1], inside):
-                    return True
-            elif name == "ATOMIC_GROUP" and walk(arg, inside):
-                return True
-            elif name.startswith("GROUPREF") and inside:
-                return True
-        return False
-
-    return walk(sre.parse(pattern), False) or open_repeats > 3
 
 
 def _glob(pattern: str) -> re.Pattern:
@@ -238,13 +206,24 @@ class Toolbox:
 
     def _t_grep(self, pattern: str, path_glob: str | None = None, ignore_case: bool = True) -> dict:
         pattern = str(pattern)[:MAX_PATTERN]
-        flags = re.IGNORECASE if ignore_case else 0
+        # `re` is faster but cannot be stopped, so it only gets patterns that cannot blow up
+        plain = "(" not in pattern and sum(map(pattern.count, "*+?{")) <= 1
+        lib = re if plain else regex
+        flags = lib.IGNORECASE if ignore_case else 0
         try:
-            rx = re.compile(pattern, flags)
-            if _is_risky(pattern):
-                raise ToolError("Pattern has nested or too many repeats, like (a+)+ or (a|b)*; simplify it")
-        except re.error:
-            rx = re.compile(re.escape(pattern), flags)
+            rx = lib.compile(pattern, flags)
+        except (lib.error, OverflowError, RecursionError):
+            lib, rx = re, re.compile(re.escape(pattern), re.IGNORECASE if ignore_case else 0)
+        deadline = time.monotonic() + GREP_SECONDS
+
+        def hit(line: str) -> bool:
+            if lib is re:
+                return bool(rx.search(line, 0, MAX_LINE))
+            try:
+                return bool(rx.search(line, 0, MAX_LINE, timeout=max(0.001, deadline - time.monotonic()), concurrent=True))
+            except TimeoutError:
+                raise ToolError("This pattern takes too long; use a simpler one") from None
+
         matches, files_hit, budget = [], set(), MAX_RESULT_CHARS
         glob = _glob(path_glob) if path_glob else None
         for path in self.index.files:
@@ -255,7 +234,7 @@ class Toolbox:
             except ToolError:
                 continue
             for i, line in enumerate(lines, 1):
-                if rx.search(line, 0, MAX_LINE):
+                if hit(line):
                     text = line.strip()[:200]
                     budget -= len(path) + len(text) + 40
                     if len(matches) >= MAX_GREP_RESULTS or budget < 0:

@@ -10,6 +10,7 @@ from pathlib import Path
 import typer
 from rich.console import Console
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn
 from rich.table import Table
@@ -163,6 +164,7 @@ def ask(question: str = typer.Argument(...), repo: str = RepoOpt,
 def chat(repo: str = RepoOpt, provider: str | None = typer.Option(None), model: str | None = typer.Option(None)) -> None:
     """Interactive session with follow-up questions."""
     from codeagent.agent import stream_agent
+    from codeagent.llm import LLMError
 
     s = _settings(provider=provider, model=model)
     llm = _llm(s)
@@ -178,12 +180,15 @@ def chat(repo: str = RepoOpt, provider: str | None = typer.Option(None), model: 
             break
         if not q:
             continue
-        for ev in stream_agent(q, idx, llm, s.max_steps, history, s.top_k):
-            if ev["type"] == "done":
-                _render_answer(ev)
-                history += [{"role": "user", "content": q}, {"role": "assistant", "content": ev["answer"]}]
-            else:
-                _render_event(ev)
+        try:
+            for ev in stream_agent(q, idx, llm, s.max_steps, history, s.top_k):
+                if ev["type"] == "done":
+                    _render_answer(ev)
+                    history += [{"role": "user", "content": q}, {"role": "assistant", "content": ev["answer"]}]
+                else:
+                    _render_event(ev)
+        except LLMError as exc:  # one failed question does not end the session
+            err.print(f"[red]Error:[/red] {escape(str(exc))}")
 
 
 @app.command()
@@ -258,7 +263,7 @@ def search(query: str = typer.Argument(...), repo: str = RepoOpt, k: int = typer
     for col in ("#", "location", "symbol", "score"):
         table.add_column(col)
     for i, h in enumerate(idx.search(query, k=k, mode=mode), 1):
-        table.add_row(str(i), f"{h.chunk.path}:{h.chunk.start}-{h.chunk.end}", h.chunk.symbol or h.chunk.kind,
+        table.add_row(str(i), Text(f"{h.chunk.path}:{h.chunk.start}-{h.chunk.end}"), Text(h.chunk.symbol or h.chunk.kind),
                       f"{h.score:.3f}")
     console.print(table)
 

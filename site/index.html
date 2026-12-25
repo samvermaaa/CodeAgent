@@ -194,8 +194,8 @@
               </div>
             </details>
           </form>
-          <div class="answer" id="answer" aria-live="polite">
-            <p class="answer__status" id="status">A real check of the text above, against cobra at commit 27be414</p>
+          <div class="answer" id="answer">
+            <p class="answer__status" id="status" role="status">A real check of the text above, against cobra at commit 27be414</p>
             <div class="answer__body" id="answer-body">
               <ul class="claims">
                 <li class="claim is-contradicted"><b class="claim__v">Contradicted by the code</b><p>When a user mistypes a command, cobra suggests similar ones, using a Levenshtein distance of 3 by default.</p><p class="claim__why">When a user mistypes a command, Cobra suggests similar ones, using a Levenshtein distance of 2 by default. <a class="cite" href="https://github.com/spf13/cobra/blob/27be41434d8149d6d08273b751ec070ad9bf6479/command.go#L786" target="_blank" rel="noopener">command.go:786</a></p></li>

@@ -53,6 +53,7 @@ async def _local_only(request: Request, call_next):
 
 # ------------------------------------------------------------------------------- shared state
 _CACHE: OrderedDict[str, RepoIndex] = OrderedDict()
+_WARMING: list[str] = []  # evicted, but still being read into memory for a running request
 _CACHE_MAX = 6
 _LOCK = threading.Lock()
 _BUILD_LOCKS = [threading.Lock() for _ in range(64)]  # shared by hash, so the list never grows
@@ -77,6 +78,8 @@ def _index(source: str, settings: Settings, refresh: bool = False) -> RepoIndex:
                     _CACHE.move_to_end(key)
             if cached is not None and not refresh and not is_stale(cached, settings):
                 return cached
+            if cached is not None and cached.source.url:
+                cached.warm()  # its checkout is about to be replaced, and a request may still be reading it
             idx = get_index(source, settings, refresh=refresh)
             with _LOCK:
                 _CACHE[key] = idx
@@ -85,16 +88,21 @@ def _index(source: str, settings: Settings, refresh: bool = False) -> RepoIndex:
                 most = min(_CACHE_MAX, settings.max_cached_repos or _CACHE_MAX)
                 while len(_CACHE) > 1 and (len(_CACHE) > most or
                                            sum(i.stats.get("bytes", 0) for i in _CACHE.values()) > settings.max_total_bytes):
-                    dropped.append(_CACHE.popitem(last=False)[1])
+                    dropped.append(_CACHE.popitem(last=False))
+                    _WARMING.append(dropped[-1][0])
     except SourceError as exc:
         raise HTTPException(400, str(exc)) from exc
     except OSError as exc:
         logger.exception("indexing failed")
         raise HTTPException(503, "The server could not store this repository; try again later") from exc
     if settings.max_cached_repos:
-        for old in dropped:
+        for _, old in dropped:
             old.warm()  # a request may still be using it: from here on it reads from memory
-        prune(settings, settings.max_cached_repos, _build_lock, _CACHE.__contains__)
+    with _LOCK:
+        for gone, _ in dropped:
+            _WARMING.remove(gone)
+    if settings.max_cached_repos:
+        prune(settings, settings.max_cached_repos, _build_lock, lambda k: k in _CACHE or k in _WARMING)
     return idx
 
 
@@ -215,8 +223,9 @@ def search(body: SearchRequest) -> dict[str, Any]:
 def ask(body: AskRequest, settings: Settings = Depends(llm_settings)) -> dict[str, Any]:
     from codeagent.agent import ask as run
 
+    llm = _llm(settings)  # first: its clock covers the indexing too
     idx = _index(body.source, get_settings())
-    result = run(body.question, idx, _llm(settings), body.max_steps, [t.model_dump() for t in body.history],
+    result = run(body.question, idx, llm, body.max_steps, [t.model_dump() for t in body.history],
                  verify=body.verify, verify_budget_s=VERIFY_BUDGET_S)
     return {"repo": idx.summary(), **result.to_dict()}
 
@@ -288,11 +297,16 @@ def _sse(event: dict) -> str:
 
 
 @app.post("/api/assess", dependencies=[Depends(require_auth)])
-def assess_repo(body: AssessRequest, settings: Settings = Depends(llm_settings)) -> Any:
+def assess_repo(body: AssessRequest, request: Request, settings: Settings = Depends(llm_settings)) -> Any:
     from codeagent import assess as A
 
+    llm = None
+    if body.summary:  # the only part that spends a model call
+        rate_limit(request)
+        llm = _llm(settings)
+
     idx = _index(body.source, get_settings())
-    report = A.assess(idx, _llm(settings) if body.summary else None)
+    report = A.assess(idx, llm)
     if body.format == "md":
         return {"markdown": A.to_markdown(report)}
     return A.to_sarif(report) if body.format == "sarif" else report

@@ -46,7 +46,7 @@ class Source:
         if not (self.url and self.commit and "github.com" in self.url):
             return None
         anchor = f"#L{start}" + (f"-L{end}" if end and end != start else "") if start else ""
-        return f"{self.url}/blob/{self.commit}/{path}{anchor}"
+        return f"{self.url}/blob/{self.commit}/{quote(path)}{anchor}"
 
 
 def make_repo_id(name: str, spec: str) -> str:
@@ -58,6 +58,8 @@ def describe(spec: str, settings: Settings) -> tuple[str, str]:
     if is_remote(spec):
         url, name, ref = parse_remote(spec, settings)
         return (f"{url}@{ref}" if ref else url), name
+    if not settings.allow_local_paths:  # checked here so that an index built earlier cannot be read either
+        raise SourceError("Local paths are disabled on this server; pass a git URL")
     root = Path(spec).expanduser().resolve()
     return str(root), root.name
 
@@ -111,7 +113,9 @@ def parse_remote(spec: str, settings: Settings) -> tuple[str, str, str | None]:
         return f"https://github.com/{owner}/{repo.removesuffix('.git')}", f"{owner}/{repo.removesuffix('.git')}", ref
     ref = None
     spec = spec.split("?", 1)[0].split("#", 1)[0]
-    if "@" in spec.rsplit("/", 1)[-1]:
+    if m := re.match(r"(https://github\.com/[\w.-]+/[\w.-]+)@([\w./-]+)$", spec):  # a ref may hold slashes
+        spec, ref = m.groups()
+    elif "@" in spec.rsplit("/", 1)[-1]:
         spec, ref = spec.rsplit("@", 1)
     if "/tree/" in spec:  # https://github.com/o/r/tree/<ref>
         spec, ref = spec.split("/tree/", 1)
@@ -142,7 +146,9 @@ def _with_scheme(spec: str, hosts: tuple[str, ...] = Settings.allowed_hosts) -> 
 
 def is_remote(spec: str) -> bool:
     spec = _with_scheme(spec)
-    return "://" in spec or spec.startswith("https://") or (bool(GITHUB_SHORT.match(spec)) and not Path(spec).exists())
+    if spec.startswith((".", "/", "~")):
+        return False
+    return "://" in spec or (bool(GITHUB_SHORT.match(spec)) and not Path(spec).exists())
 
 
 def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
@@ -162,10 +168,12 @@ def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
         return Source(spec=str(root), name=root.name, root=root, commit=commit, url=None)
 
     url, name, ref = parse_remote(spec, settings)
-    dest = settings.cache_dir / "sources" / hashlib.sha1(f"{url}@{ref}".encode()).hexdigest()[:16]
-    if refresh or not dest.exists():
+    # every fetch gets its own folder: an index that is in use keeps the files it was built from
+    old = _checkouts(url, ref, settings)
+    dest = old[-1] if old and not refresh else _checkout_name(url, ref, settings).with_suffix(f".{uuid.uuid4().hex[:8]}")
+    if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.tmp")
+        tmp = dest.with_name(f"{dest.name}.tmp")
         try:
             if _has_git():
                 args = ["clone", "--depth", "1", "--single-branch", "--no-tags", "-c", "core.symlinks=false"]
@@ -177,7 +185,7 @@ def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
                 _download_github_tarball(url, ref, tmp, settings)
             else:
                 raise SourceError("git is not installed and the host has no tarball fallback")
-            _swap_in(tmp, dest, replace=refresh)
+            tmp.rename(dest)
         finally:
             remove_tree(tmp)
     commit = None
@@ -191,6 +199,25 @@ def open_source(spec: str, settings: Settings, refresh: bool = False) -> Source:
     return Source(spec=f"{url}@{ref}" if ref else url, name=name, root=dest, commit=commit, url=url)
 
 
+def _checkout_name(url: str, ref: str | None, settings: Settings) -> Path:
+    return settings.cache_dir / "sources" / hashlib.sha1(f"{url}@{ref}".encode()).hexdigest()[:16]
+
+
+def _checkouts(url: str, ref: str | None, settings: Settings) -> list[Path]:
+    """Finished checkouts of one repo, oldest first."""
+    name = _checkout_name(url, ref, settings)
+    return sorted((p for p in name.parent.glob(name.name + "*") if p.suffix != ".tmp"), key=lambda p: p.stat().st_mtime)
+
+
+def drop_checkouts(spec: str, settings: Settings, keep: Path | None) -> None:
+    """Delete the checkouts of a repo that no index points at any more."""
+    if is_remote(spec):
+        url, _, ref = parse_remote(spec, settings)
+        for path in _checkouts(url, ref, settings):
+            if path != keep:
+                remove_tree(path)
+
+
 def _clone_problem(message: str, name: str, ref: str | None) -> str:
     low = message.lower()
     if "remote branch" in low or "not found in upstream" in low:
@@ -199,30 +226,6 @@ def _clone_problem(message: str, name: str, ref: str | None) -> str:
                               "not appear to be a git repo", "access denied")):
         return f"{name} was not found, or it is private"
     return f"Could not fetch {name}: {message.removeprefix('fatal: ')}"
-
-
-def _swap_in(tmp: Path, dest: Path, replace: bool) -> None:
-    """Put a finished checkout in place. The old one stays until the new one is complete."""
-    if dest.exists():
-        if not replace:  # another process fetched it meanwhile
-            return
-        old = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.tmp")
-        try:
-            dest.rename(old)
-        except OSError as exc:
-            raise SourceError("The cached copy is in use by another program; try again when it is closed") from exc
-        try:
-            tmp.rename(dest)
-        except OSError:
-            old.rename(dest)
-            raise
-        remove_tree(old)
-        return
-    try:
-        tmp.rename(dest)
-    except OSError:
-        if not dest.exists():
-            raise
 
 
 class _Capped:
@@ -295,7 +298,7 @@ def list_files(source: Source, settings: Settings) -> list[str]:
         rel_paths = _walk_with_gitignore(root)
     keep: list[str] = []
     for rel in sorted(set(rel_paths)):
-        if rel == ".codeagent-commit" or is_ignored(rel):
+        if rel == ".codeagent-commit" or is_ignored(rel) or not _is_text(rel):
             continue
         full = root / rel
         try:
@@ -307,6 +310,15 @@ def list_files(source: Source, settings: Settings) -> list[str]:
         if len(keep) > settings.max_files:  # half an index would make "nothing calls this" a lie
             raise SourceError(f"More than {settings.max_files:,} files to index. Raise MAX_FILES, or point at a subfolder")
     return keep
+
+
+def _is_text(name: str) -> bool:
+    """False for file names that are not UTF-8: they cannot be sent as JSON or cited."""
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _walk_with_gitignore(root: Path) -> list[str]:

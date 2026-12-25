@@ -143,3 +143,4 @@ main > :is(section, .section):not(.hero, .section--hero) > :is(.wrap, .container
   #demo .answer { min-height: 200px; max-height: 70svh; }
 }
 @media (max-width: 639px) { .hero .pill .muted { display: none; } }
+@media (max-width: 639px) { .answer .cite { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; } }

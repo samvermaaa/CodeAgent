@@ -14,8 +14,8 @@ MANIFESTS = {
     "pubspec.yaml": "dart", "deno.json": "deno", "CMakeLists.txt": "cmake",
 }
 FRAMEWORKS = {  # dependency name (regex) -> label
-    r"\bnext\b": "Next.js", r"\breact\b": "React", r"\bvue\b": "Vue", r"\bsvelte\b": "Svelte",
-    r"\b@angular/core\b": "Angular", r"\bexpress\b": "Express", r"\b@nestjs/core\b": "NestJS",
+    r"(?<![\w/-])next(?![\w-])": "Next.js", r"(?<![\w/-])react(?![\w-])": "React", r"\bvue\b": "Vue", r"\bsvelte\b": "Svelte",
+    r"@angular/core\b": "Angular", r"\bexpress\b": "Express", r"@nestjs/core\b": "NestJS",
     r"\bfastify\b": "Fastify", r"\bhono\b": "Hono", r"\bfastapi\b": "FastAPI", r"\bflask\b": "Flask",
     r"\bdjango\b": "Django", r"\blanggraph\b": "LangGraph", r"\blangchain\b": "LangChain",
     r"\btorch\b": "PyTorch", r"\btensorflow\b": "TensorFlow", r"\bprisma\b": "Prisma",
@@ -46,7 +46,7 @@ def build_profile(index) -> dict:
         deps_text = text
         if m.endswith("package.json"):
             try:
-                pkg = json.loads(text)
+                pkg = json.loads(text.lstrip("\ufeff"))
                 pkg = pkg if isinstance(pkg, dict) else {}
                 deps = [pkg.get(k) for k in ("dependencies", "devDependencies")]
                 deps_text = " ".join(name for d in deps if isinstance(d, dict) for name in d)

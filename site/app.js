@@ -36,19 +36,26 @@ function argText(args) {
   return args.query || args.pattern || args.path || args.name || args.symbol || JSON.stringify(args).slice(0, 60);
 }
 
+// Escaped text with `code` and **bold**; the stars in `f(**kwargs)` are code, not bold.
+const marks = (t, more = (x) => x) => t.split(/(`[^`]+`)/).map((part, i) =>
+  i % 2 ? `<code>${more(esc(part.slice(1, -1)))}</code>` : more(esc(part)).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")).join("");
+
 // Small, safe markdown: code fences, inline code, bold, bullets, paragraphs; citations become links.
 function render(md, citations) {
   const byKey = new Map(citations.map((c) => [`${c.path}:${c.start}`, c]));
-  const cite = (txt) => txt.replace(/([\w][\w./-]*):(\d+)(?:-(\d+))?/g, (m, p, a, b) => {
-    const c = byKey.get(`${p}:${a}`) || [...byKey.values()].find((x) => x.path.endsWith("/" + p) && x.start === +a);
+  const find = (p, a) => byKey.get(`${p}:${a}`) || citations.find((x) => x.path.endsWith("/" + p) && x.start === +a);
+  const cite = (txt) => txt.replace(/([^\s`"':,;&]+):(\d+)(?:-(\d+))?/g, (m, path, a) => {
+    let p = path, c;
+    while (!(c = find(p, a)) && /^[(\[]/.test(p)) p = p.slice(1); // "(src/a.py:3" but also "[slug]/page.tsx:3"
     if (!c) return m;
-    const label = esc(m);
+    const label = m.slice(path.length - p.length);
+    return m.slice(0, path.length - p.length) + chip(c, label);
+  });
+  const chip = (c, label) => {
     if (!c.valid) return `<span class="cite is-bad" title="Not found in the repo">${label}</span>`;
     return c.url ? `<a class="cite" href="${esc(c.url)}" target="_blank" rel="noopener">${label}</a>` : `<span class="cite">${label}</span>`;
-  });
-  const inline = (t) => cite(esc(t))
-    .replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`)
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  };
+  const inline = (t) => marks(t, cite);
   const out = [];
   const blocks = md.replace(/\r/g, "").split(/```/);
   blocks.forEach((blk, i) => {
@@ -66,17 +73,18 @@ function render(md, citations) {
   return out.join("");
 }
 
-// The sample question is about cobra: once the repo changes, clear it so it isn't asked of the wrong repo.
-const repoIn = form.elements.repo, qIn = form.elements.q, sampleQ = qIn.defaultValue;
+// The samples are about cobra: once the repo changes, clear them so they aren't used on the wrong repo.
+const repoIn = form.elements.repo, qIn = form.elements.q, textIn = form.elements.text;
 repoIn.addEventListener("input", () => {
-  if (qIn.value === sampleQ) { qIn.value = ""; qIn.placeholder = "What would you like to know about this repo?"; }
+  if (textIn.value === textIn.defaultValue) { textIn.value = ""; textIn.placeholder = "Paste what an AI said about this repo"; }
+  if (qIn.value === qIn.defaultValue) { qIn.value = ""; qIn.placeholder = "What would you like to know about this repo?"; }
 });
 
 // Verdicts: one row per statement, with the deciding code. A later verdict for the same id replaces the first.
 const WORD = { supported: "Shown by the code", contradicted: "Contradicted by the code", miscited: "True, wrong lines cited",
   unproven: "Not settled by the code found", unchecked: "Not checked", pending: "Checking" };
 const RANK = ["contradicted", "miscited", "unproven", "unchecked", "pending", "supported"];
-const plain = (t) => esc(t.replace(/\s+/g, " ")).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const plain = (t) => marks(t.replace(/\s+/g, " "));
 
 function claimRow(c) {
   const ev = c.evidence, at = ev && `${ev.path}:${ev.start}${ev.end > ev.start ? "-" + ev.end : ""}`;
@@ -119,6 +127,7 @@ form.addEventListener("submit", async (e) => {
   const paint = () => { body.innerHTML = answerHtml + (claims.size ? (checking ? "" : "<h3>Checked against the code</h3>") + claimList(claims.values()) : ""); };
   const headers = { "Content-Type": "application/json" };
   if (fd.get("key") && !fd.get("provider")) { setStatus("Choose the provider your key belongs to.", true); return; }
+  if (fd.get("provider") && !fd.get("key")) { setStatus("Paste the key for the provider you chose, or set it back.", true); return; }
   if (fd.get("provider") && fd.get("key")) { headers["X-LLM-Provider"] = fd.get("provider"); headers["X-LLM-Key"] = fd.get("key"); }
 
   trace.replaceChildren();
@@ -196,7 +205,10 @@ form.addEventListener("submit", async (e) => {
     }
     if (!finished) throw new Error("The connection closed before the answer was complete");
   } catch (err) {
-    if (err.name !== "AbortError") setStatus(`${err.message}. Check the repo name, or add your own model key below the question.`, true);
+    if (err.name !== "AbortError") {
+      const hint = /not found|private/i.test(err.message) ? " Check the repo name." : /quota|LLM|model|429/i.test(err.message) ? " You can add your own model key." : "";
+      setStatus(`${String(err.message).replace(/[.\s]+$/, "")}.${hint}`, true);
+    }
   } finally {
     if (!finished && !mine.signal.aborted) {
       trace.querySelectorAll(".ui-win__st:not(.is-done)").forEach((st) => { if (st.textContent === "Running") st.textContent = "Stopped"; });

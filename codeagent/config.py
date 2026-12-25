@@ -32,7 +32,11 @@ def _default_cache() -> Path:
 
 
 def _int(name: str, default: int) -> int:
-    return int(os.getenv(name, str(default)))
+    raw = (os.getenv(name) or "").strip().replace("_", "")
+    try:
+        return int(raw) if raw else default
+    except ValueError:
+        raise SystemExit(f"{name} must be a whole number, not {raw!r}") from None
 
 
 @dataclass(frozen=True)

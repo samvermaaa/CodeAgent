@@ -21,17 +21,19 @@ import json
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import quote as url_quote
 
 from codeagent.chunking import language_for, split_lines
-from codeagent.claims import Citation, Claim, extract_claims
+from codeagent.claims import _BARE_FILES, Citation, Claim, extract_claims, strip_citations
 from codeagent.index import RepoIndex, tokenize
 from codeagent.llm.base import LLMClient, LLMError, Usage
 from codeagent.profile import is_test_path
 from codeagent.refs import code_text, occurrences
+from codeagent.safety import resolve_inside
 from codeagent.tools import SCHEMAS, Toolbox, coverage, normalise_path
 
 VERDICTS = ("supported", "contradicted", "miscited", "unproven", "unchecked")
@@ -66,7 +68,7 @@ FORMAT = """Reply with a JSON array only, one object per claim, in this order of
  "check": "<one or two short sentences: what the code does, compared with each part of the claim>",
  "verdict": "supported" | "contradicted" | "unproven" | "not_a_claim",
  "quote": "<one line or a few consecutive lines copied exactly from the code that decide it, without line numbers; \
-or a fact label such as F2>",
+use ... between lines that are apart; for a bare line like return False include the def line; or a fact label such as F2>",
  "at": "<path:line of the quote>",
  "cited_lines_show_it": true | false,
  "correction": "<if contradicted: the correct statement in one sentence, else empty>"}"""
@@ -141,6 +143,33 @@ def resolve_path(path: str, index: RepoIndex) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
+_PRODUCTS = frozenset("node.js next.js vue.js nuxt.js express.js three.js d3.js react.js deno.js".split())
+
+
+def is_citation(c: Citation, index: RepoIndex) -> bool:
+    """`bitnami/redis:7` and `node.js:18` look like citations; without such a file they are not."""
+    name = c.path.rsplit("/", 1)[-1]
+    return ("." in name or name in _BARE_FILES) and name.lower() not in _PRODUCTS or resolve_path(c.path, index) is not None
+
+
+def _not_indexed(c: Citation, index: RepoIndex) -> bool:
+    """The file is there but was left out (too large, ignored, a lock file), so the citation cannot be judged."""
+    try:
+        full = resolve_inside(index.source.root, normalise_path(c.path))
+        return resolve_path(c.path, index) is None and full is not None and full.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _why_broken(c: Citation, index: RepoIndex) -> str:
+    where = f"{normalise_path(c.path)}:{c.start}-{c.end}"
+    if resolve_path(c.path, index) is None:
+        same = [p for p in index.files if p.endswith("/" + normalise_path(c.path))]
+        if same:
+            return f"{where} is ambiguous: {len(same)} files match, such as {same[0]} and {same[1]}."
+    return f"{where} does not exist in the repository."
+
+
 def check_citation(c: Citation, index: RepoIndex, evidence: dict[str, list[tuple[int, int]]] | None = None) -> dict:
     """valid = the file and lines exist; grounded = every cited line was shown to the model that wrote it."""
     path = resolve_path(c.path, index)
@@ -159,7 +188,7 @@ def check_citation(c: Citation, index: RepoIndex, evidence: dict[str, list[tuple
 
 # --------------------------------------------------------------------------------------- evidence pack
 _SPAN = re.compile(r"`([^`\n]+)`")
-_NAME = re.compile(r"[A-Za-z_$][\w$]*(?:(?:\.|::)#?[A-Za-z_$][\w$]*)*")
+_NAME = re.compile(r"(?:[^\W\d]|\$)[\w$]*(?:(?:\.|::)#?(?:[^\W\d]|\$)[\w$]*)*")
 _CODEY = re.compile(r"\b(?:[a-z]+(?:[A-Z][a-z0-9]*)+|[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+|_*[a-z0-9]+(?:_[a-z0-9]+)+|[A-Z][A-Z0-9]*_[A-Z0-9_]+)\b")
 _KEYWORDS = frozenset("true false null none nil undefined return if else for while function def class const let var new "
                       "this self async await string int bool number error err void any get set post put delete "
@@ -183,6 +212,9 @@ def mentioned_names(claim: Claim) -> list[str]:
     return out[:6]
 
 
+_FILE_NAME = re.compile(r"\.(?:py|js|jsx|mjs|cjs|ts|tsx|go|rs|java|md|json|toml|ya?ml|txt|rst|css|scss|html|sh|cfg|ini|conf|lock|"
+                        r"xml|sql|env|c|h|cc|cpp|hpp|rb|php|kt|swift)$", re.IGNORECASE)
+_NEGATIVE = re.compile(r"\b(no|not|never|nothing|none|nowhere|without|absent|missing|remov\w+|lacks?|cannot)\b|n't\b", re.IGNORECASE)
 _ABOUT_USE = re.compile(r"\b(call|invo|us(e|ed|es|ing)\b|run|trigger|schedul|regist|referenc|import|defin|declar|locat|live|unused|"
                         r"dead|execut|start|fire|delegat|depend|every|exist|contain|has\b|have\b)", re.IGNORECASE)
 
@@ -202,15 +234,16 @@ class Pack:
         self.kinds: list[str] = []  # what a fact can prove: "absent", "use" or "value"
         self.snippets: list[tuple[str, int, int, str]] = []
         self.budget = PACK_CHARS
-        self.cites = [check_citation(c, index) for c in claim.citations]
+        own = [c for c in claim.citations if is_citation(c, index) and not _not_indexed(c, index)]
+        self.cites = [check_citation(c, index) for c in own]
+        self.broken = [_why_broken(c, index) for c, x in zip(own, self.cites) if not x["valid"]]
         near = [check_citation(c, index) for c in claim.nearby]
         for c in [*self.cites, *near][:5]:
             if c["valid"]:
                 pad = 6 if c["end"] - c["start"] < 5 else 2
                 self._add(c["path"], c["start"] - pad, c["end"] + pad)
-        for c in self.cites:
-            if not c["valid"]:
-                self._fact("absent", f"The cited lines {c['path']}:{c['start']}-{c['end']} do not exist in the repository.")
+        for why in self.broken:
+            self._fact("cite", f"The cited lines: {why}")
         self._names()
         if self.budget > 2_000 and (not self.snippets or not self.cites):
             for h in index.search(claim.text[:400], k=4):
@@ -242,14 +275,20 @@ class Pack:
         """May fact number n settle this claim? Where something is called says nothing about what it returns."""
         if not 1 <= n <= len(self.facts):
             return False
-        kind = self.kinds[n - 1]
-        if kind == "absent":
-            return verdict == "contradicted" and "do not exist" not in self.facts[n - 1]
-        return kind == "value" or bool(_ABOUT_USE.search(self.claim.text))
+        kind, said = self.kinds[n - 1], strip_citations(self.claim.text)
+        if kind == "cite":
+            return False
+        if kind == "absent":  # it proves "there is no X", and refutes "X does this"
+            return (verdict == "supported") == bool(_NEGATIVE.search(said))
+        if verdict == "supported" and not set(re.findall(r"\d+", said)) <= set(re.findall(r"\d+", self.facts[n - 1])):
+            return False  # "uses SHA-512" is not shown by a list of callers
+        return kind == "value" or bool(_ABOUT_USE.search(said))
 
     def _names(self) -> None:
         for name in mentioned_names(self.claim):
             occ = occurrences(self.index, name)
+            if not occ and (_FILE_NAME.search(name) or any(name.lower() in p.lower() for p in self.index.files)):
+                continue  # a file or folder, not a name in the code
             if not occ:
                 self._fact("absent", f"`{name}` does not appear anywhere in the indexed files.")
                 continue
@@ -359,20 +398,31 @@ def _squash(s: str) -> str:
     return re.sub(r"\s+", "", re.sub(r"(?m)^\s*\d+\|\s?", "", s))
 
 
-_PROSE = re.compile(r"^\s*(#|//|/\*|\*|\"\"\"|\'\'\'|<!--|--\s|;)")
 _DOCS = ("md", "mdx", "rst", "txt", "adoc")
 _CODE_WORDS = _KEYWORDS | frozenset("import from package include require pass break continue try catch except finally with not and or in is do "
                                     "func struct impl enum interface type public private static final match switch case end then "
                                     "default data value name result response request user args".split())
+_STRING = r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'"
+_COMMENTS = {  # for files that are not parsed: strings are matched first, so a "#" inside one stays
+    "slash": re.compile(rf"{_STRING}|(?P<c>/\*.*?(?:\*/|\Z)|(?<!:)//[^\n]*)", re.S),
+    "css": re.compile(rf"{_STRING}|(?P<c>/\*.*?(?:\*/|\Z))", re.S),
+    "tag": re.compile(r"(?P<c><!--.*?(?:-->|\Z))", re.S),
+    "dash": re.compile(rf"{_STRING}|(?P<c>/\*.*?(?:\*/|\Z)|--[^\n]*)", re.S),
+    "hash": re.compile(rf"{_STRING}|(?P<c>(?<!\S)#[^\n]*)", re.S),
+}
+_FAMILY = {**dict.fromkeys("c h cc cpp hpp cs kt kts swift php scala dart scss less proto gradle groovy javascript typescript tsx go rust java".split(), "slash"),
+           "css": "css", **dict.fromkeys("html xml svg vue svelte".split(), "tag"), **dict.fromkeys("sql lua hs".split(), "dash")}
 
 
 def _code_only(index: RepoIndex, path: str, text: str) -> str:
     """The text with everything that is not code blanked out, same length."""
-    if language_for(path) in _DOCS:
+    lang, name = language_for(path), path.rsplit("/", 1)[-1].lower()
+    if lang in _DOCS and not re.match(r"(requirements|constraints).*\.txt$|cmakelists\.txt$", name):
         return re.sub(r"[^\n]", " ", text)
     code = code_text(index, path)
-    if code is None or len(code) != len(text):  # not parsed: judge line by line
-        code = "\n".join(" " * len(x) if _PROSE.match(x) else x for x in text.split("\n"))
+    if code is None or len(code) != len(text):  # not parsed
+        code = _COMMENTS[_FAMILY.get(lang, "hash")].sub(
+            lambda m: re.sub(r"[^\n]", " ", m.group()) if m.group("c") else m.group(), text)
     return code
 
 
@@ -385,16 +435,26 @@ class Quote:
     prose: bool  # none of it is code
 
 
-def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str]) -> Quote | None:
+def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str], claim: str = "") -> Quote | None:
     """Locate a quoted piece of code: in the named file first, then in the files the judge was shown."""
-    parts = [p for p in (_squash(x) for x in re.split(r"\s*(?:\.\.\.|…)\s*", quote.strip().strip("`"))) if len(p) >= 4]
+    quote = quote.strip().strip("`")
+    parts = [p for p in (_squash(x) for x in re.split(r"\s*(?:\.\.\.|…)\s*", quote)) if len(p) >= 4]
     if not parts:
         return None
     m = re.match(r"\s*`?((?:[A-Za-z]:)?[^\s:`]+)(?::L?(\d{1,7}))?", at or "")
     named = resolve_path(m.group(1), index) if m else None
     near = int(m.group(2)) if m and m.group(2) else 0
+    paths = dict.fromkeys([p for p in [named, *hint] if p])
+    got = _locate(parts, paths, named, near, index, claim)
+    if got is None and len(parts) == 1:  # lines that are apart, quoted without the `...` between them
+        lines = [p for p in (_squash(x) for x in quote.split("\n")) if len(p) >= 4]
+        got = _locate(lines, paths, named, near, index, claim) if len(lines) > 1 else None
+    return got
+
+
+def _locate(parts: list[str], paths: Iterable[str], named: str | None, near: int, index: RepoIndex, claim: str) -> Quote | None:
     best: Quote | None = None
-    for path in dict.fromkeys([p for p in [named, *hint] if p]):
+    for path in paths:
         text = index.read(path) or ""
         code = _code_only(index, path, text)
         where = [i for i, ch in enumerate(text) if not ch.isspace()]
@@ -416,18 +476,34 @@ def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str]) -> Quote 
                 a, b = text.count("\n", 0, where[first]) + 1, text.count("\n", 0, where[end - 1]) + 1
                 if b - a <= 60:
                     spots.append((abs(a - near), a, b, runs))
-        if not spots:
-            continue
-        _, a, b, runs = min(spots)
-        real = "".join("".join(code[where[i]] for i in range(*run)).replace(" ", "") for run in runs)
-        words = [w for w in re.findall(r"[A-Za-z_$][\w$]*", " ".join(code[where[s]:where[e - 1] + 1] for s, e in runs))
-                 if w.lower() not in _CODE_WORDS]
-        whole_line = any(real == _squash(x) for x in code.split("\n")[a - 1:b])
-        got = Quote(path, a, b, bool(words) and (len(real) >= 12 or (whole_line and len(real) >= 5)), not real)
-        if got.proof:
-            return got
-        best = best or got
+        code_lines = code.split("\n")
+        for away, a, b, runs in sorted(spots):  # a usage example in a docstring may come before the real line
+            real = "".join("".join(code[where[i]] for i in range(*run)).replace(" ", "") for run in runs)
+            shown = " ".join(code[where[s]:where[e - 1] + 1] for s, e in runs)
+            pointed = path == named and near > 0 and away <= 3
+            got = Quote(path, a, b, _is_proof(real, shown, code_lines[a - 1:b], pointed)
+                        and not _only_in_comment(claim, shown, " ".join(text[where[s]:where[e - 1] + 1] for s, e in runs)), not real)
+            if got.proof:
+                return got
+            best = best or got
     return best
+
+
+def _is_proof(real: str, shown: str, lines: list[str], pointed: bool) -> bool:
+    """Is this enough code to settle something? `}` or `else:` is not, `return False` is when the judge says where."""
+    whole_line = any(real == _squash(x) for x in lines)
+    if any(w.lower() not in _CODE_WORDS for w in re.findall(r"(?:[^\W\d]|\$)[\w$]*", shown)):
+        return len(real) >= 12 or len(real) >= 5 and (whole_line or bool(re.search(r"\w\s*[:=]\s*[\w\"']", shown)))
+    return whole_line and pointed and len(real) >= 8 and len(re.findall(r"\w+|\[\]|\{\}", shown)) >= 2
+
+
+def _only_in_comment(claim: str, code: str, text: str) -> bool:
+    """`def digest(p):  # SHA-512` does not show 512: the number is in the comment and the code has none."""
+    numbers = set(re.findall(r"\d+", strip_citations(claim)))
+    return bool(numbers & set(re.findall(r"\d+", text))) and not re.search(r"\d", code)
+
+
+_LABEL = re.compile(r"[\[(]?((?:FACTS?\s*)?F\d{1,3}(?:\s*(?:,|and|;|&)\s*F\d{1,3})*)[\])]?(?:\s*[.:](?:\s.*)?)?", re.IGNORECASE | re.S)
 
 
 class Verifier:
@@ -588,7 +664,8 @@ class Verifier:
                 cid = int(row.get("id"))
             except (TypeError, ValueError, OverflowError):
                 continue
-            if cid in ids and row.get("verdict") in ("supported", "contradicted", "unproven", "not_a_claim"):
+            row["verdict"] = str(row.get("verdict") or "").strip().lower()
+            if cid in ids and row["verdict"] in ("supported", "contradicted", "unproven", "not_a_claim"):
                 out[cid] = row
         return out
 
@@ -603,40 +680,42 @@ class Verifier:
         quote = str(row.get("quote") or "").strip()
         at = str(row.get("at") or "")
         spot = None
-        label = re.fullmatch(r"(?:FACTS?\s*)?F(\d{1,3})[.:]?", quote, re.IGNORECASE)
-        if label:
-            n = int(label.group(1))
-            if verdict in ("supported", "contradicted") and not pack.proves(n, verdict):
+        label = _LABEL.fullmatch(quote)
+        labels = [n for n in map(int, re.findall(r"F(\d{1,3})", label.group(1), re.IGNORECASE)) if 1 <= n <= len(pack.facts)] if label else []
+        if labels:
+            n = next((n for n in labels if pack.proves(n, verdict)), 0)
+            if verdict in ("supported", "contradicted") and not n:
                 return self._result(c, pack, "unproven", f"The fact given does not settle this statement. {reason}")
-            quote = pack.facts[n - 1] if 1 <= n <= len(pack.facts) else ""
+            quote = pack.facts[(n or labels[0]) - 1]
         elif verdict in ("supported", "contradicted"):
-            found = find_quote(quote, at, self.index, [*(s[0] for s in pack.snippets), *(seen or [])])
+            found = find_quote(quote, at, self.index, [*(s[0] for s in pack.snippets), *(seen or [])], c.text)
             if found is None:
-                return self._result(c, pack, "unproven", f"The checker's quote is not in the repository. {reason}")
+                return self._result(c, pack, "unproven", f"The checker quoted \"{' '.join(quote.split())[:120]}\", which is not in the code it saw. {reason}")
             spot = (found.path, found.start, found.end)
             if not found.proof:
                 why = "Only a comment, docstring or document says so." if found.prose else "The code quoted is too little to settle this."
                 return self._result(c, pack, "unproven", f"{why} {reason}", quote, spot)
-        broken = [x for x in pack.cites if not x["valid"]]
         if verdict == "supported" and pack.cites:
-            if broken:
-                lost = ", ".join(f"{x['path']}:{x['start']}-{x['end']}" for x in broken)
-                verdict, reason = "miscited", f"{lost} does not exist. {reason}"
-            elif str(row.get("cited_lines_show_it")).lower() == "false" and spot and not self._inside(spot, pack.cites):
+            shown = spot or (labels and quote)
+            if pack.broken:
+                verdict, reason = "miscited", f"{' '.join(pack.broken)} {reason}"
+            elif str(row.get("cited_lines_show_it")).lower() == "false" and shown and not self._inside(shown, pack.cites):
                 verdict = "miscited"
                 reason = f"True, but the cited lines do not show it. {reason}"
         correction = str(row.get("correction") or "").strip()[:400] if verdict == "contradicted" else ""
         return self._result(c, pack, verdict, reason, quote if verdict != "unproven" else "", spot, correction)
 
     @staticmethod
-    def _inside(spot: tuple[str, int, int], cites: list[dict]) -> bool:
-        return any(c["valid"] and c["path"] == spot[0] and c["start"] <= spot[2] and spot[1] <= c["end"] for c in cites)
+    def _inside(shown: tuple[str, int, int] | str, cites: list[dict]) -> bool:
+        """Does a citation touch the deciding code, or one of the places a fact lists?"""
+        spots = [shown] if isinstance(shown, tuple) else [
+            (p, int(s), int(e or s)) for p, s, e in re.findall(r"([\w./@()\[\]$-]+):(\d{1,7})(?:-(\d{1,7}))?", shown)]
+        return any(c["valid"] and c["path"] == p and c["start"] <= e and s <= c["end"] for c in cites for p, s, e in spots)
 
     def _static(self, c: Claim, pack: Pack) -> ClaimResult:
         """Without a model only hard facts are reported: broken citations and names that do not exist."""
-        if any(not x["valid"] for x in pack.cites):
-            bad = next(x for x in pack.cites if not x["valid"])
-            return self._result(c, pack, "miscited", f"{bad['path']}:{bad['start']}-{bad['end']} does not exist in the repository.")
+        if pack.broken:
+            return self._result(c, pack, "miscited", pack.broken[0])
         missing = [f for f in pack.facts if "does not appear anywhere" in f]
         return self._result(c, pack, "unchecked", missing[0] if missing else NO_MODEL)
 
@@ -687,7 +766,7 @@ def to_sarif(reports: dict[str, Report], version: str) -> dict[str, Any]:
                 continue
             msg = f"{c.verdict}: {' '.join(c.text.split())[:300]}\n{c.reason}" + (f"\nCorrect: {c.correction}" if c.correction else "")
             results.append({"ruleId": f"claim-{c.verdict}", "level": levels[c.verdict], "message": {"text": msg},
-                            "locations": [{"physicalLocation": {"artifactLocation": {"uri": path.replace("\\", "/")},
+                            "locations": [{"physicalLocation": {"artifactLocation": {"uri": url_quote(path.replace("\\", "/"))},
                                                                 "region": {"startLine": max(1, c.line)}}}]})
     rules = [{"id": f"claim-{v}", "shortDescription": {"text": f"A statement about the code is {v}"}} for v in levels]
     return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",

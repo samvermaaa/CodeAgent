@@ -151,8 +151,10 @@ def test_paths_and_globs_mean_what_people_write(index):
 
 
 @pytest.mark.parametrize("pattern", ["(a+)+$", "((a+))+$", "(a|a)+$", "(?:a*)*b", "(a{1,20}){1,20}$", ".*a.*b.*c.*d"])
-def test_exponential_patterns_are_refused(index, pattern):
-    assert "error" in Toolbox(index).call("grep", {"pattern": pattern})
+def test_exponential_patterns_finish(index, pattern):
+    t0 = time.perf_counter()
+    Toolbox(index).call("grep", {"pattern": pattern})
+    assert time.perf_counter() - t0 < 6
 
 
 @pytest.mark.parametrize("pattern", [r"def \w+\(.*\)", "get|post", r"(foo|bar)\(", r"\bsha\d+", "(async )?function"])

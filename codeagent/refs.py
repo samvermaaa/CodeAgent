@@ -168,7 +168,9 @@ def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrenc
         for i, (kind, start) in lines.items():
             end = text.find("\n", start)
             end = end if end >= 0 else len(text)
-            if end - start <= 5000:
+            if end - start > 5000:  # minified: the name is there, the line is not worth showing
+                out.append((ORDER["text"], tests, path, i, "text", "(a very long line)"))
+            else:
                 out.append((ORDER[kind], tests, path, i, kind, text[start:min(end, start + 400)].strip()[:200]))
     out.sort()
     memo[ident] = out
