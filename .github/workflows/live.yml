@@ -3,7 +3,7 @@ name: live site
 on:
   workflow_dispatch:
   push:
-    paths: [".github/workflows/live.yml", "eval/live.py"]
+    paths: [".github/workflows/live.yml", "eval/live.py", "codeagent/api.py"]
 permissions:
   contents: read
 jobs:

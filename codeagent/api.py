@@ -62,7 +62,8 @@ _HITS: defaultdict[str, deque] = defaultdict(deque)
 REQUEST_BUDGET_S = 240
 TRUST_PROXY = bool(os.environ.get("VERCEL") or os.environ.get("CODEAGENT_TRUST_PROXY"))
 PING_S = 10.0  # a stream says something at least this often, or proxies and phones drop it as dead
-VERIFY_BUDGET_S = 110  # hosted functions stop at 300 s; the agent itself needs part of that
+VERIFY_BUDGET_S = 190  # hosted functions stop at 300 s
+ASK_VERIFY_BUDGET_S = 150  # the agent itself needs part of that
 RATE_LIMIT, RATE_WINDOW = 30, 600  # shortcut: per-process limiter; use Redis/Upstash when running many instances
 
 
@@ -228,7 +229,7 @@ def ask(body: AskRequest, settings: Settings = Depends(llm_settings)) -> dict[st
     llm = _llm(settings)  # first: its clock covers the indexing too
     idx = _index(body.source, get_settings())
     result = run(body.question, idx, llm, body.max_steps, [t.model_dump() for t in body.history],
-                 verify=body.verify, verify_budget_s=VERIFY_BUDGET_S)
+                 verify=body.verify, verify_budget_s=ASK_VERIFY_BUDGET_S)
     return {"repo": idx.summary(), **result.to_dict()}
 
 
@@ -271,7 +272,7 @@ def ask_stream(body: AskRequest, settings: Settings = Depends(llm_settings)) -> 
         idx = _index(body.source, get_settings())
         yield {"type": "repo", "repo": idx.summary()}
         yield from stream_agent(body.question, idx, llm, body.max_steps, [t.model_dump() for t in body.history],
-                                verify=body.verify, verify_budget_s=VERIFY_BUDGET_S)
+                                verify=body.verify, verify_budget_s=ASK_VERIFY_BUDGET_S)
 
     return _stream(events)
 

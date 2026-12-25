@@ -39,7 +39,7 @@ from codeagent.tools import SCHEMAS, Toolbox, coverage, normalise_path
 VERDICTS = ("supported", "contradicted", "miscited", "unproven", "unchecked")
 MAX_CLAIMS = 60
 BATCH = 4
-WORKERS = 4
+WORKERS = 8  # calls to the model at once
 PACK_CHARS = 9_000  # evidence per claim
 SNIPPET_LINES = 120
 SECOND_LOOK_STEPS = 4
