@@ -43,6 +43,7 @@ WORKERS = 4
 PACK_CHARS = 9_000  # evidence per claim
 SNIPPET_LINES = 120
 SECOND_LOOK_STEPS = 4
+BAD_QUOTE = "The checker quoted"
 NO_MODEL = "No model configured; citations exist."
 
 RULES = """Verdicts:
@@ -433,6 +434,7 @@ class Quote:
     end: int
     proof: bool  # enough of it is code to settle something
     prose: bool  # none of it is code
+    text: str = ""  # set when only this part of the quote is the evidence
 
 
 def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str], claim: str = "") -> Quote | None:
@@ -446,10 +448,22 @@ def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str], claim: st
     near = int(m.group(2)) if m and m.group(2) else 0
     paths = dict.fromkeys([p for p in [named, *hint] if p])
     got = _locate(parts, paths, named, near, index, claim)
-    if got is None and len(parts) == 1:  # lines that are apart, quoted without the `...` between them
-        lines = [p for p in (_squash(x) for x in quote.split("\n")) if len(p) >= 4]
-        got = _locate(lines, paths, named, near, index, claim) if len(lines) > 1 else None
+    if got is None:  # lines quoted without `...` between them
+        raw = [x for x in re.split(r"\s*(?:\.\.\.|…|\n)\s*", quote) if len(_squash(x)) >= 4]
+        pieces = [_squash(x) for x in raw]
+        got = _locate(pieces, paths, named, near, index, claim) if len(pieces) > 1 else None
+        if got is None and len(pieces) > 1 and _linked(raw):
+            found = [_locate([p], paths, named, near, index, claim) for p in pieces]
+            if all(found):
+                got = next((f for f in found if f.proof), found[0])
+                got.text = "\n".join(split_lines(index.read(got.path) or "")[got.start - 1:got.end])
     return got
+
+
+def _linked(pieces: list[str]) -> bool:
+    """Code from two places belongs together only if a name connects it: `x.Limit = 2` ... `n <= x.Limit`."""
+    names = [{w for w in re.findall(r"(?:[^\W\d]|\$)[\w$]{3,}", p) if w.lower() not in _CODE_WORDS} for p in pieces]
+    return all(any(a & b for j, b in enumerate(names) if j != i) for i, a in enumerate(names))
 
 
 def _locate(parts: list[str], paths: Iterable[str], named: str | None, near: int, index: RepoIndex, claim: str) -> Quote | None:
@@ -504,6 +518,12 @@ def _only_in_comment(claim: str, code: str, text: str) -> bool:
 
 
 _LABEL = re.compile(r"[\[(]?((?:FACTS?\s*)?F\d{1,3}(?:\s*(?:,|and|;|&)\s*F\d{1,3})*)[\])]?(?:\s*[.:](?:\s.*)?)?", re.IGNORECASE | re.S)
+
+
+def _shown(messages: list[dict[str, Any]]) -> str:
+    """What the tools returned during a second look, as plain text for a follow-up without tools."""
+    found = [m["content"][:6_000] for m in messages if m["role"] == "tool"]
+    return "\n\nFound with the tools:\n" + "\n".join(found)[:20_000] if found else ""
 
 
 class Verifier:
@@ -591,12 +611,27 @@ class Verifier:
                 error = str(exc)[:200]
                 break
             rows.update(self._rows(resp.content, left))
-        out = []
-        for c in batch:
-            if c.id in rows:
-                out.append(self._settle(c, packs[c.id], rows[c.id]))
-            else:
-                out.append(self._result(c, packs[c.id], "unchecked", error or "The model returned no verdict"))
+        done = self._settle_all([c for c in batch if c.id in rows], packs, rows, body, JUDGE)
+        return [done.get(c.id) or self._result(c, packs[c.id], "unchecked", error or "The model returned no verdict")
+                for c in batch]
+
+    def _settle_all(self, batch: list[Claim], packs: dict[int, Pack], rows: dict[int, dict], body: str, system: str,
+                    seen: list[str] | None = None) -> dict[int, ClaimResult]:
+        """Verdicts for the model's rows. A quote that was not copied exactly gets one more chance."""
+        out = {c.id: self._settle(c, packs[c.id], rows[c.id], seen) for c in batch}
+        bad = [c for c in batch if out[c.id].reason.startswith(BAD_QUOTE)]
+        if bad and not self._late():
+            again = (f"These quotes are not in the code, letter for letter: claims {', '.join(str(c.id) for c in bad)}. "
+                     "Reply for these claims only, as the same JSON. Quote ONE short line copied exactly from the code, "
+                     "or a fact label. If no line decides the claim, say unproven.")
+            said = json.dumps([rows[c.id] for c in bad], ensure_ascii=False)
+            try:
+                resp = self._chat([{"role": "system", "content": system}, {"role": "user", "content": body},
+                                   {"role": "assistant", "content": said}, {"role": "user", "content": again}])
+            except LLMError:
+                return out
+            fixed = self._rows(resp.content, bad)
+            out |= {c.id: self._settle(c, packs[c.id], fixed[c.id], seen) for c in bad if c.id in fixed}
         return out
 
     def _investigate(self, batch: list[Claim], packs: dict[int, Pack], results: dict) -> list[ClaimResult]:
@@ -629,16 +664,10 @@ class Verifier:
         except LLMError:
             pass  # keep the first verdicts, softened below
         rows = self._rows(content, batch)
-        out = []
-        for c in batch:
-            first = results[c.id]
-            if c.id not in rows:
-                out.append(self._one_vote(c, packs[c.id], first))
-                continue
-            r = self._settle(c, packs[c.id], rows[c.id], list(box.evidence))
+        done = self._settle_all([c for c in batch if c.id in rows], packs, rows, doubts + _shown(messages), SECOND_LOOK, list(box.evidence))
+        for r in done.values():
             r.second_look = True
-            out.append(r)
-        return out
+        return [done.get(c.id) or self._one_vote(c, packs[c.id], results[c.id]) for c in batch]
 
     def _late(self) -> bool:
         return self.deadline is not None and time.monotonic() > self.deadline
@@ -690,8 +719,8 @@ class Verifier:
         elif verdict in ("supported", "contradicted"):
             found = find_quote(quote, at, self.index, [*(s[0] for s in pack.snippets), *(seen or [])], c.text)
             if found is None:
-                return self._result(c, pack, "unproven", f"The checker quoted \"{' '.join(quote.split())[:120]}\", which is not in the code it saw. {reason}")
-            spot = (found.path, found.start, found.end)
+                return self._result(c, pack, "unproven", f"{BAD_QUOTE} \"{' '.join(quote.split())[:120]}\", which is not in the code it saw. {reason}")
+            spot, quote = (found.path, found.start, found.end), found.text or quote
             if not found.proof:
                 why = "Only a comment, docstring or document says so." if found.prose else "The code quoted is too little to settle this."
                 return self._result(c, pack, "unproven", f"{why} {reason}", quote, spot)

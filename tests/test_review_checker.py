@@ -31,6 +31,7 @@ FILES = {
     "c.yaml": "retries: 3  # it never retries more than five times\n",
     "h.py": 'import hashlib\n\n\ndef digest(p):\n    """Return a SHA-512 digest of p."""\n    return hashlib.sha256(p).digest()\n\n\nx = digest(b"")\n',
     "d.py": '"""Example:\n\n    client.connect(timeout=30)\n"""\nimport client\n\nclient.connect(timeout=30)\n',
+    "far.py": "base_limit = 2 + 0\n" + "# filler\n" * 90 + "suggest(base_limit)\n",
     "u.py": "Überweisung = 1\n",
     "big.js": "var a=1;" * 900 + "var onlyHere=2;\n",
 }
@@ -156,3 +157,18 @@ def test_frameworks_with_a_scope_and_a_bom(tmp_path):
     from codeagent.profile import build_profile
     idx = build_index(open_source(str(tmp_path), get_settings()), get_settings(), embedder=HashEmbedder())
     assert build_profile(idx)["frameworks"] == ["Angular"]
+
+
+def test_real_pieces_far_apart_count_and_only_the_proof_is_shown(repo):
+    text = "`base_limit` is 2 and is passed to suggest."
+    got = judge(repo, text, "supported", "base_limit = 2 + 0 ... suggest(base_limit)", "far.py:1")
+    assert got.verdict == "supported" and got.quote.strip() == "base_limit = 2 + 0" and got.evidence["start"] == 1
+    assert judge(repo, text, "supported", "base_limit = 2 + 0 ... suggest(base_limit, 3)", "far.py:1").verdict == "unproven"
+
+
+def test_a_quote_that_was_not_copied_exactly_gets_one_more_chance(repo):
+    text = "`is_admin` always returns False (`a.py:1-2`)."
+    wrong, right = verdict(quote="def is_admin(user): return False", at="a.py:1"), verdict(quote="return False", at="a.py:2")
+    got = check(repo, text, reply(wrong), reply(right))
+    assert got.claims[0].verdict == "supported" and got.llm_calls == 2
+    assert check(repo, text, reply(wrong), reply(wrong)).claims[0].verdict == "unproven"
