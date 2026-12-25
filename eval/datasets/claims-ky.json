@@ -1,0 +1,325 @@
+{
+  "repo": "sindresorhus/ky",
+  "claims": [
+    {
+      "id": "ky-01",
+      "text": "With default retry options, a GET that receives a 413 response without any retry timing header is retried using the ordinary exponential backoff from `#calculateDelay`.",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "source/core/Ky.ts:738-755",
+      "why": "Without a timing header, line 750 rethrows the error for status 413 unless `shouldRetry` returned true, so there is no retry."
+    },
+    {
+      "id": "ky-02",
+      "text": "Extending an instance with `hooks: {beforeRequest: undefined}` removes the inherited `beforeRequest` hooks, whereas leaving the key out keeps them (`source/utils/merge.ts:198-202`).",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "source/utils/merge.ts:198-202",
+      "why": "`newHookValue` returns [] when the property is an own key with value undefined; an absent key merges with the original array."
+    },
+    {
+      "id": "ky-03",
+      "text": "If a `beforeRetry` hook returns `ky.stop`, the `.json()` shortcut on that request resolves with `undefined`, matching what awaiting the request itself gives (`source/core/Ky.ts:390-395`).",
+      "label": "false",
+      "kind": "behaviour",
+      "evidence": "source/core/Ky.ts:390-395",
+      "why": "The shortcut throws `TypeError(missingResponseMessage)` when the awaited response is undefined."
+    },
+    {
+      "id": "ky-04",
+      "text": "The `timeout()` helper in `source/utils/timeout.ts` wraps raw runtime connection failures from `fetch` in a `NetworkError` before rejecting (`source/utils/timeout.ts:11-46`).",
+      "label": "false",
+      "kind": "entity",
+      "evidence": "source/utils/timeout.ts:11-46",
+      "why": "`timeout()` passes fetch rejections on unchanged via `.catch(reject)`; the `NetworkError` wrapping is in `Ky#fetch` (Ky.ts:1268-1270)."
+    },
+    {
+      "id": "ky-05",
+      "text": "In `#retryFromError`, the `beforeRetry` hooks run first, and Ky then waits out the computed retry delay before it starts the next attempt (`source/core/Ky.ts:1142-1172`).",
+      "label": "false",
+      "kind": "order",
+      "evidence": "source/core/Ky.ts:1142-1172",
+      "why": "`await delay(retryDelay, ...)` at line 1143 comes before the `beforeRetry` loop at line 1163."
+    },
+    {
+      "id": "ky-06",
+      "text": "A GET request that exceeds its `timeout` is retried under the default configuration, because `defaultRetryOptions` has `retryOnTimeout` enabled (`source/utils/normalize.ts:25-35`).",
+      "label": "false",
+      "kind": "default",
+      "evidence": "source/utils/normalize.ts:25-35",
+      "why": "`defaultRetryOptions` sets `retryOnTimeout: false`, so timeouts are not retried by default."
+    },
+    {
+      "id": "ky-07",
+      "text": "With the default `retry.delay`, the waits before the first three retries are 300, 600 and 1200 milliseconds, although the default limit allows just two retries (`source/utils/normalize.ts:25-35`).",
+      "label": "true",
+      "kind": "default",
+      "evidence": "source/utils/normalize.ts:25-35",
+      "why": "The delay is 0.3 * 2^(attemptCount - 1) * 1000 and `limit` is 2; the count passed starts at 1."
+    },
+    {
+      "id": "ky-08",
+      "text": "By default seven status codes count as retriable, while just three of those, 413, 429 and 503, let a server-sent header dictate the delay (`source/utils/normalize.ts:19-21`).",
+      "label": "true",
+      "kind": "count",
+      "evidence": "source/utils/normalize.ts:19-21",
+      "why": "`retryStatusCodes` has seven entries and `retryAfterStatusCodes` is [413, 429, 503]."
+    },
+    {
+      "id": "ky-09",
+      "text": "If a `beforeRetry` hook throws a new `Error` of its own, Ky passes that error through the `beforeError` hooks before rejecting the request.",
+      "label": "false",
+      "kind": "caller",
+      "evidence": "source/core/Ky.ts:789-792",
+      "why": "New errors thrown by the hook are added to `#beforeRetryHookErrors` (line 1179), and `#throwProcessedError` rethrows those before reaching the `beforeError` loop."
+    },
+    {
+      "id": "ky-10",
+      "text": "While filling `error.data`, `readResponseText` stops reading and returns `undefined` once the error body grows past 1 MiB, the value of `maxErrorResponseBodySize`.",
+      "label": "false",
+      "kind": "default",
+      "evidence": "source/core/Ky.ts:62-62",
+      "why": "`maxErrorResponseBodySize` is `10 * 1024 * 1024`, which is 10 MiB."
+    },
+    {
+      "id": "ky-11",
+      "text": "`SchemaValidationError` extends the built-in `Error` class directly, so `isKyError()` returns `false` for it even though Ky itself throws the error.",
+      "label": "true",
+      "kind": "entity",
+      "evidence": "source/errors/SchemaValidationError.ts:25-33",
+      "why": "The class is declared `extends Error` and has no `isKyError` property, which is what the guard checks."
+    },
+    {
+      "id": "ky-12",
+      "text": "`requestMethods` lists six HTTP methods, and `createInstance` loops over that array to attach one shortcut function per method to each Ky instance (`source/core/constants.ts:38-38`).",
+      "label": "false",
+      "kind": "count",
+      "evidence": "source/core/constants.ts:38-38",
+      "why": "The array holds seven entries: get, post, put, patch, head, delete and query."
+    },
+    {
+      "id": "ky-13",
+      "text": "`afterResponse` hooks also run for responses with failing status codes, because `#run` calls `#runAfterResponseHooks` before it checks `ok` and builds an `HTTPError` (`source/core/Ky.ts:600-632`).",
+      "label": "true",
+      "kind": "caller",
+      "evidence": "source/core/Ky.ts:600-632",
+      "why": "`#runAfterResponseHooks` is called at line 612, and the `ok` check and HTTPError construction follow at lines 625-632."
+    },
+    {
+      "id": "ky-14",
+      "text": "`validateTimeoutOption` clamps a numeric `timeout` above `maxSafeTimeout` down to that maximum, so an oversized value works as the longest supported wait (`source/core/Ky.ts:202-215`).",
+      "label": "false",
+      "kind": "behaviour",
+      "evidence": "source/core/Ky.ts:202-215",
+      "why": "A value greater than `maxSafeTimeout` makes the function throw a `RangeError`."
+    },
+    {
+      "id": "ky-15",
+      "text": "A custom `delay` passed to `ky.retry()` bypasses both `retry.jitter` and `retry.backoffLimit`, since it is returned without going through `#calculateDelay`.",
+      "label": "true",
+      "kind": "comment",
+      "evidence": "source/core/Ky.ts:697-700",
+      "why": "Line 699 returns `errorObject.customDelay ?? this.#calculateDelay(...)`, and jitter and backoffLimit are applied only in `#calculateDelay`."
+    },
+    {
+      "id": "ky-16",
+      "text": "`cloneInitHookOptions` deep-clones `context`, so an `init` hook that mutates an object nested inside `context` does not affect what later requests see.",
+      "label": "false",
+      "kind": "comment",
+      "evidence": "source/core/Ky.ts:312-327",
+      "why": "`context` is copied with `{...options.context}`, a shallow copy, so nested objects stay shared across requests."
+    },
+    {
+      "id": "ky-17",
+      "text": "`getRetryTimingHeader` consults `X-RateLimit-Retry-After` when both `Retry-After` and `RateLimit-Reset` are missing from the response, since either of those takes precedence (`source/core/retry-timing.ts:25-40`).",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "source/core/retry-timing.ts:25-40",
+      "why": "The two other headers are checked first, and each returns early when present."
+    },
+    {
+      "id": "ky-18",
+      "text": "Setting `timeout: false` does not leave error-body reads unbounded: `#getErrorDataTimeout` still caps reading the body for `error.data` at 10 seconds.",
+      "label": "true",
+      "kind": "default",
+      "evidence": "source/core/Ky.ts:855-866",
+      "why": "`errorDataTimeout` is 10_000 when `timeout` is false, and the result is the minimum of that and the remaining total budget."
+    },
+    {
+      "id": "ky-19",
+      "text": "`beforeRequest` hooks run once per Ky call and are not run again for retry attempts, which go through `#retryFromError` and `#retry` instead.",
+      "label": "true",
+      "kind": "caller",
+      "evidence": "source/core/Ky.ts:590-598",
+      "why": "`#runBeforeRequestHooks` has a single call site, in `#run` before the loop, and the retry path never calls it."
+    },
+    {
+      "id": "ky-20",
+      "text": "`#decorateResponse` leaves a response's native `json()` method in place unless the `parseJson` option was given, in which case it overrides both `json` and `clone` (`source/core/Ky.ts:765-780`).",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "source/core/Ky.ts:765-780",
+      "why": "It returns early when `parseJson` is not set, and otherwise assigns `response.json` and `response.clone`."
+    },
+    {
+      "id": "ky-21",
+      "text": "`#getNormalizedOptions` strips out the Ky-specific options, `prefix` and `retry` included, before freezing the object that hooks receive as `options` (`source/core/Ky.ts:1307-1328`).",
+      "label": "false",
+      "kind": "comment",
+      "evidence": "source/core/Ky.ts:1307-1328",
+      "why": "`prefix` and `retry` are not in the destructured exclusion list, so both stay in the frozen object despite the comment about excluding Ky-specific options."
+    },
+    {
+      "id": "ky-22",
+      "text": "The default `retry.methods` list leaves out `post` and `patch` but does include `query`, `options` and `trace` alongside `get`, `put`, `head` and `delete` (`source/utils/normalize.ts:17-35`).",
+      "label": "true",
+      "kind": "default",
+      "evidence": "source/utils/normalize.ts:17-35",
+      "why": "`retryMethods` is get, put, head, delete, options, trace, query."
+    },
+    {
+      "id": "ky-23",
+      "text": "If a `beforeRequest` hook returns a `Response`, Ky makes no network request and `#run` also bypasses the `afterResponse` hooks for that response (`source/core/Ky.ts:598-612`).",
+      "label": "false",
+      "kind": "caller",
+      "evidence": "source/core/Ky.ts:598-612",
+      "why": "The hook's response becomes `response` in `#run` and enters the loop, whose first step is `#runAfterResponseHooks(response)`."
+    },
+    {
+      "id": "ky-24",
+      "text": "`normalizeRequestMethod` turns `patch` into `PATCH` but returns a lowercase `options` unchanged, because `requestMethods` does not contain that method (`source/utils/normalize.ts:6-7`).",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "source/utils/normalize.ts:6-7",
+      "why": "It uppercases only names found in `requestMethods`, which has patch but not options."
+    },
+    {
+      "id": "ky-25",
+      "text": "In `withProgress`, each chunk is enqueued downstream before `onProgress` is called, and the callback fired during `transform` receives the preceding chunk, not the current one.",
+      "label": "true",
+      "kind": "order",
+      "evidence": "source/utils/body.ts:82-103",
+      "why": "`controller.enqueue(currentChunk)` is the first statement, and `onProgress` is then called with `previousChunk`."
+    },
+    {
+      "id": "ky-26",
+      "text": "When a custom `retry.jitter` function returns `NaN` or a negative number, `#calculateDelay` throws a `TypeError` that names the misconfigured option.",
+      "label": "false",
+      "kind": "behaviour",
+      "evidence": "source/core/Ky.ts:677-683",
+      "why": "The invalid result is replaced by the unjittered `retryDelay`; nothing is thrown for jitter."
+    },
+    {
+      "id": "ky-27",
+      "text": "In `#calculateRetryDelay`, a parsable `Retry-After` header sets the delay for any status listed in `retry.statusCodes`, so with default options a 500 response carrying that header waits as long as the server asked (`source/core/Ky.ts:738-748`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "source/core/Ky.ts:738-748",
+      "why": "The header is used when the status is in `retry.afterStatusCodes` (413, 429, 503 by default), which does not contain 500."
+    },
+    {
+      "id": "ky-28",
+      "text": "When working out how long to wait before a retry, `getRetryTimingHeader` looks at four different response headers in total and returns the first one that is present.",
+      "label": "false",
+      "kind": "count",
+      "evidence": "source/core/retry-timing.ts:25-49",
+      "why": "It reads five: Retry-After, RateLimit-Reset, X-RateLimit-Retry-After, X-RateLimit-Reset and X-Rate-Limit-Reset."
+    },
+    {
+      "id": "ky-29",
+      "text": "Calling `.json(schema)` on an empty response body, with no `parseJson` option set, validates `undefined` against the schema instead of failing with a JSON syntax error (`source/core/Ky.ts:401-417`).",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "source/core/Ky.ts:401-417",
+      "why": "When text is empty, a schema is given and `parseJson` is unset, `jsonValue` is undefined and goes to `validateJsonWithSchema` without JSON.parse."
+    },
+    {
+      "id": "ky-30",
+      "text": "A request supplied through `ky.retry({request})` is assigned after the `beforeRetry` hooks have finished, so those hooks still receive the previous request (`source/core/Ky.ts:1154-1172`).",
+      "label": "false",
+      "kind": "order",
+      "evidence": "source/core/Ky.ts:1154-1172",
+      "why": "`error.customRequest` is assigned at line 1160, before the `beforeRetry` loop, so the hooks receive the custom request."
+    },
+    {
+      "id": "ky-31",
+      "text": "If `fetch` resolves after the timer inside `timeout()` has already fired, the late response is passed to `cancelBody` and discarded (`source/utils/timeout.ts:33-38`).",
+      "label": "true",
+      "kind": "caller",
+      "evidence": "source/utils/timeout.ts:33-38",
+      "why": "When `timedOut` is true the `then` callback calls `cancelBody(response)` and returns without resolving."
+    },
+    {
+      "id": "ky-32",
+      "text": "`#run` reads the error body into `httpError.data` before deciding whether to retry, so that read happens even for a failed response that ends up being retried (`source/core/Ky.ts:629-646`).",
+      "label": "true",
+      "kind": "order",
+      "evidence": "source/core/Ky.ts:629-646",
+      "why": "`httpError.data = await this.#getResponseData(...)` at line 634 precedes the `#retryFromError` call at line 646."
+    },
+    {
+      "id": "ky-33",
+      "text": "`calculateRetryTimingDelay` treats a purely numeric `X-RateLimit-Reset` value below 1,000,000,000 as a number of seconds to wait, not as a Unix timestamp (`source/core/retry-timing.ts:151-164`).",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "source/core/retry-timing.ts:151-164",
+      "why": "`Date.now()` is subtracted only when the value is at least `timestampThresholdSeconds` (1_000_000_000); otherwise the delay is value * 1000."
+    },
+    {
+      "id": "ky-34",
+      "text": "`streamResponse`, the wrapper that reports download progress, is called from the private `#fetch` method when the `onDownloadProgress` option is set (`source/core/Ky.ts:651-660`).",
+      "label": "false",
+      "kind": "caller",
+      "evidence": "source/core/Ky.ts:651-660",
+      "why": "`streamResponse` is called in `#run` after the retry loop ends; `#fetch` never calls it."
+    },
+    {
+      "id": "ky-35",
+      "text": "An invalid option such as a negative `timeout` does not throw synchronously from `ky()`; `createRequest` catches the error and returns a rejected promise (`source/index.ts:17-31`).",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "source/index.ts:17-31",
+      "why": "`createRequest` wraps `Ky.create` in try/catch and returns `Promise.reject(error)`."
+    },
+    {
+      "id": "ky-36",
+      "text": "`#fetch` clones the outgoing request ahead of every attempt, including when `retry.limit` is 0, and stores the clone in `this.request` for a possible later attempt (`source/core/Ky.ts:1222-1235`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "source/core/Ky.ts:1222-1235",
+      "why": "The clone is made only if `this.#retryLimit > 0`; with a limit of 0 `retryRequest` is undefined and `this.request` is unchanged."
+    },
+    {
+      "id": "ky-37",
+      "text": "`limitResponseSize` hands back the original response when it has no wrappable body and `maxResponseSize` is also `Infinity`; if just one of those holds, the body is still piped through the counting stream (`source/utils/body.ts:176-180`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "source/utils/body.ts:176-180",
+      "why": "The check is `!originalBody || maxResponseSize === Infinity`, so either condition alone returns the response unwrapped."
+    },
+    {
+      "id": "ky-38",
+      "text": "Returning `ky.retry()` from an `afterResponse` hook can retry a POST request even though `post` is absent from the default `retry.methods`, as long as the retry limit is not exhausted.",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "source/core/Ky.ts:688-705",
+      "why": "For a ForceRetryError the delay is returned at line 699, before the `retry.methods` check but after the limit check."
+    },
+    {
+      "id": "ky-39",
+      "text": "When the caller does not set `timeout`, `withAttemptDefaults` fills in 30 seconds, and it also turns `throwHttpErrors` on by default (`source/core/Ky.ts:217-218`).",
+      "label": "false",
+      "kind": "default",
+      "evidence": "source/core/Ky.ts:217-218",
+      "why": "The default is `timeout = 10_000`, which is 10 seconds."
+    },
+    {
+      "id": "ky-40",
+      "text": "The `responseTypes` map covers six body shortcuts, and three of them, `arrayBuffer`, `blob` and `bytes`, advertise `*/*` as their accepted media type (`source/core/constants.ts:46-55`).",
+      "label": "true",
+      "kind": "count",
+      "evidence": "source/core/constants.ts:46-55",
+      "why": "The object has json, text, formData, arrayBuffer, blob and bytes, and the last three map to `*/*`."
+    }
+  ]
+}

@@ -10,8 +10,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
+import threading
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -27,7 +29,7 @@ from codeagent.profile import is_test_path
 from codeagent.safety import looks_binary
 from codeagent.sources import Source, describe, list_files, make_repo_id, open_source
 
-INDEX_VERSION = 2
+INDEX_VERSION = 3
 TEST_PRIOR = 0.6  # score multipliers for the source-first prior (see RepoIndex._prior)
 DOC_PRIOR = 0.75
 Progress = Callable[[str, int, int], None]
@@ -120,6 +122,7 @@ class RepoIndex:
     embedder_name: str | None = None
     built_at: float = field(default_factory=time.time)
     stats: dict = field(default_factory=dict)
+    signature: str = ""  # size and mtime of every file of a local folder, to notice edits
     _bm25: BM25 | None = field(default=None, repr=False)
     _embedder: Embedder | None = field(default=None, repr=False)
     _priors: dict | None = field(default=None, repr=False)
@@ -216,13 +219,13 @@ def index_dir(settings: Settings, repo_id: str) -> Path:
 
 def save_index(idx: RepoIndex, settings: Settings) -> Path:
     d = index_dir(settings, idx.source.repo_id)
-    tmp = d.with_name(d.name + ".tmp")
+    tmp = d.with_name(f"{d.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     s = idx.source
     meta = {"version": INDEX_VERSION, "source": {"spec": s.spec, "name": s.name, "root": str(s.root),
             "commit": s.commit, "url": s.url}, "files": idx.files, "embedder": idx.embedder_name,
-            "built_at": idx.built_at, "stats": idx.stats}
+            "built_at": idx.built_at, "stats": idx.stats, "signature": idx.signature}
     (tmp / "meta.json").write_text(json.dumps(meta))
     with (tmp / "chunks.jsonl").open("w", encoding="utf-8") as f:
         f.writelines(json.dumps(c.to_dict()) + "\n" for c in idx.chunks)
@@ -231,7 +234,10 @@ def save_index(idx: RepoIndex, settings: Settings) -> Path:
     if idx.vectors is not None:
         np.save(tmp / "vectors.npy", idx.vectors.astype(np.float16))
     shutil.rmtree(d, ignore_errors=True)
-    tmp.rename(d)
+    try:
+        tmp.rename(d)
+    except OSError:  # another process saved the same index first: its copy is as good as ours
+        shutil.rmtree(tmp, ignore_errors=True)
     return d
 
 
@@ -247,19 +253,25 @@ def load_index(settings: Settings, repo_id: str) -> RepoIndex | None:
     source = Source(spec=src["spec"], name=src["name"], root=Path(src["root"]), commit=src["commit"], url=src["url"])
     if not source.root.exists():  # e.g. serverless /tmp was recycled
         return None
-    with (d / "chunks.jsonl").open(encoding="utf-8") as f:
-        chunks = [Chunk(**json.loads(line)) for line in f]
-    with (d / "symbols.jsonl").open(encoding="utf-8") as f:
-        symbols = [Symbol(**json.loads(line)) for line in f]
-    vec_path = d / "vectors.npy"
-    vectors = np.load(vec_path) if vec_path.exists() else None
-    return RepoIndex(source, meta["files"], chunks, symbols, vectors, meta["embedder"], meta["built_at"], meta["stats"])
+    try:
+        with (d / "chunks.jsonl").open(encoding="utf-8") as f:
+            chunks = [Chunk(**json.loads(line)) for line in f]
+        with (d / "symbols.jsonl").open(encoding="utf-8") as f:
+            symbols = [Symbol(**json.loads(line)) for line in f]
+        vec_path = d / "vectors.npy"
+        vectors = np.load(vec_path) if vec_path.exists() else None
+    except (OSError, ValueError, TypeError):  # half-written or being replaced: rebuild
+        return None
+    return RepoIndex(source, meta["files"], chunks, symbols, vectors, meta["embedder"], meta["built_at"], meta["stats"],
+                     meta.get("signature", ""))
 
 
 def list_indexes(settings: Settings) -> list[dict]:
     root = settings.cache_dir / "indexes"
     out = []
     for d in sorted(root.glob("*")) if root.exists() else []:
+        if d.name.endswith(".tmp"):
+            continue
         try:
             meta = json.loads((d / "meta.json").read_text())
         except (OSError, ValueError):
@@ -271,8 +283,8 @@ def list_indexes(settings: Settings) -> list[dict]:
 
 def delete_index(settings: Settings, repo_id: str) -> bool:
     d = index_dir(settings, repo_id)
-    if not d.exists():
-        return False
+    if repo_id in ("", ".", "..") or d.parent != settings.cache_dir / "indexes" or not d.exists():
+        return False  # an id is a folder name, never a path
     shutil.rmtree(d)
     return True
 
@@ -282,6 +294,7 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
                 previous: RepoIndex | None = None, progress: Progress | None = None) -> RepoIndex:
     t0 = time.perf_counter()
     paths = list_files(source, settings)
+    signature = _signature(source, paths)  # taken first: an edit during the build makes the index stale, not wrong
     files: dict[str, str] = {}
     chunks: list[Chunk] = []
     symbols: list[Symbol] = []
@@ -312,7 +325,7 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
     stats = {"files": len(files), "chunks": len(chunks), "symbols": len(symbols), "lines": loc,
              "languages": dict(langs.most_common()), "index_seconds": round(time.perf_counter() - t0, 2)}
     idx = RepoIndex(source, files, chunks, symbols, vectors, embedder.name if vectors is not None else None,
-                    stats=stats)
+                    stats=stats, signature=signature)
     idx.attach_embedder(embedder)
     return idx
 
@@ -347,14 +360,34 @@ def get_index(spec: str, settings: Settings, refresh: bool = False, progress: Pr
         embedder = get_embedder(settings)
     existing = load_index(settings, repo_id)
     if existing is not None and not refresh:
-        local_moved = existing.source.url is None and _head(existing.source) not in (None, existing.source.commit)
-        if not local_moved:
+        if not is_stale(existing, settings):
             existing.attach_embedder(embedder)
             return existing
     source = open_source(spec, settings, refresh=refresh and existing is not None and existing.source.url is not None)
     idx = build_index(source, settings, embedder, existing, progress)
     save_index(idx, settings)
     return idx
+
+
+def _signature(source: Source, paths: list[str]) -> str:
+    if source.url is not None:  # a fetched commit does not change
+        return ""
+    h = hashlib.sha1()
+    for p in paths:
+        try:
+            st = (source.root / p).stat()
+        except OSError:
+            continue
+        h.update(f"{p}\0{st.st_size}\0{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+    return h.hexdigest()
+
+
+def is_stale(idx: RepoIndex, settings: Settings) -> bool:
+    """True when files in a local folder changed since it was indexed, committed or not."""
+    if idx.source.url is not None:
+        return False
+    return (_head(idx.source) not in (None, idx.source.commit)
+            or _signature(idx.source, list_files(idx.source, settings)) != idx.signature)
 
 
 def _head(source: Source) -> str | None:

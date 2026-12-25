@@ -10,7 +10,7 @@ def test_agent_loop_calls_tools_then_verifies_citations(index):
                     "Also see `src/nope.py:1-3` and `src/auth.py:900-901`."),
     ])
     result = ask("How are passwords hashed?", index, llm, max_steps=4)
-    assert result.steps == 1 and result.llm_calls == 2
+    assert result.steps == 1 and len([m for m in llm.calls if "check statements" not in m[0]["content"]]) == 2
     assert [t["name"] for t in result.tool_calls] == ["find_symbol", "grep"]
     by_path = {(c["path"], c["start"]): c for c in result.citations}
     assert by_path[("src/auth.py", 10)]["valid"] and by_path[("src/auth.py", 10)]["grounded"]

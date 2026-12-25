@@ -12,8 +12,10 @@ from __future__ import annotations
 import json
 
 from codeagent.config import get_settings
-from codeagent.index import get_index
+from codeagent.index import RepoIndex, get_index, is_stale
 from codeagent.tools import Toolbox
+
+MAX_PACKS = 12  # claims returned per call when the client's model has to judge
 
 
 def build_server(default_repo: str | None = None):
@@ -23,12 +25,19 @@ def build_server(default_repo: str | None = None):
         "Code search and analysis over a git repository. Pass `repo` as a local path, git URL or GitHub "
         "owner/repo; it is indexed on first use." + (f" Default repo: {default_repo}." if default_repo else "")))
 
-    def _tools(repo: str | None) -> Toolbox:
+    loaded: dict[str, RepoIndex] = {}
+
+    def _index(repo: str | None) -> RepoIndex:
         target = repo or default_repo
         if not target:
             raise ValueError("Pass `repo` (no default repo configured)")
         s = get_settings()
-        return Toolbox(get_index(target, s), top_k=s.top_k)
+        if target not in loaded or is_stale(loaded[target], s):
+            loaded[target] = get_index(target, s)
+        return loaded[target]
+
+    def _tools(repo: str | None) -> Toolbox:
+        return Toolbox(_index(repo), top_k=get_settings().top_k)
 
     def _run(repo: str | None, name: str, args: dict) -> str:
         return json.dumps(_tools(repo).call(name, args), ensure_ascii=False)
@@ -53,6 +62,12 @@ def build_server(default_repo: str | None = None):
     def read_file(path: str, repo: str | None = None, start_line: int = 1, end_line: int | None = None) -> str:
         return _run(repo, "read_file", {"path": path, "start_line": start_line, "end_line": end_line})
 
+    @server.tool(description="Check statements about the repo against its code before you show them to the user: your own "
+                             "answer, a README, a PR description. Returns supported / contradicted / miscited / unproven "
+                             "per statement with the deciding code. Cite code as path:start-end in the text.")
+    def verify_answer(text: str, repo: str | None = None) -> str:
+        return _verify(text[:20_000], _index(repo))
+
     @server.tool(description="Languages, frameworks, packages, entry points and layout of the repo.")
     def repo_overview(repo: str | None = None) -> str:
         return _run(repo, "repo_overview", {})
@@ -64,3 +79,19 @@ def build_server(default_repo: str | None = None):
         return to_markdown(assess(_tools(repo).index))
 
     return server
+
+
+def _verify(text: str, index: RepoIndex) -> str:
+    from codeagent import verify as V
+    from codeagent.claims import extract_claims
+    from codeagent.llm import create_llm
+
+    try:
+        llm = create_llm(get_settings())
+    except (ValueError, ImportError):  # no key: hand the evidence and the rules to the client's own model
+        claims = extract_claims(text)
+        packs = "\n\n".join(V.Pack(c, index).render() for c in claims[:MAX_PACKS])
+        more = f"\n\n{len(claims) - MAX_PACKS} more statements were left out; send them separately." if len(claims) > MAX_PACKS else ""
+        return (f"No model key is configured, so judge each statement yourself from this evidence.\n\n{V.RULES}\n\n"
+                f"{packs}{more}") if claims else "No checkable statements found."
+    return V.to_markdown(V.verify_text(text, index, llm))

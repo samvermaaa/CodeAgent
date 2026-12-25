@@ -1,0 +1,174 @@
+"""
+Where a name is really used: calls, definitions, imports and other references from the syntax tree,
+kept apart from mentions in comments, strings and prose.
+
+"Nothing calls it, only a docstring says so" is a fact this module can state, and a word search can't.
+Files are parsed on demand (only those containing the name) and cached on the index.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+
+from codeagent.chunking import _parser, language_for, split_lines
+from codeagent.index import RepoIndex
+from codeagent.profile import is_test_path
+
+IDENTIFIERS = {
+    "identifier", "property_identifier", "field_identifier", "type_identifier", "package_identifier",
+    "shorthand_property_identifier", "shorthand_property_identifier_pattern", "private_property_identifier",
+    "statement_identifier",
+}
+# parent node type -> the field that holds what is being called
+CALLS = {
+    "call": ("function",), "call_expression": ("function",), "new_expression": ("constructor",),
+    "method_invocation": ("name",), "object_creation_expression": ("type",), "macro_invocation": ("macro",),
+    "jsx_self_closing_element": ("name",), "jsx_opening_element": ("name",),
+}
+MEMBERS = {  # `a.b.name(...)`: the last part is the thing called
+    "attribute": "attribute", "member_expression": "property", "selector_expression": "field",
+    "field_expression": "field", "scoped_identifier": "name", "generic_function": "function",
+    "scoped_type_identifier": "name", "generic_type": None,
+}
+IMPORTS = {
+    "import_statement", "import_from_statement", "future_import_statement", "import_declaration", "use_declaration",
+    "import_specifier", "import_clause", "export_clause",
+}
+DEFINES = {
+    "function_definition", "class_definition", "function_declaration", "generator_function_declaration",
+    "class_declaration", "abstract_class_declaration", "method_definition", "method_declaration", "type_spec",
+    "type_alias", "function_item", "function_signature_item", "struct_item", "enum_item", "trait_item", "mod_item",
+    "macro_definition", "interface_declaration", "enum_declaration", "record_declaration", "constructor_declaration",
+    "type_alias_declaration", "function_signature", "method_signature", "abstract_method_signature", "method_elem",
+    "variable_declarator", "public_field_definition", "field_definition", "const_item", "static_item",
+}
+
+
+@dataclass(frozen=True)
+class Occurrence:
+    path: str
+    line: int
+    kind: str  # call | def | import | ref | comment | string | text (file that is not parsed)
+    text: str
+    within: str  # enclosing function/class, "" at module level
+
+    def to_dict(self) -> dict:
+        return {"path": self.path, "line": self.line, "kind": self.kind, "in": self.within, "text": self.text}
+
+
+def _kind(node) -> str:
+    parent = node.parent
+    if parent is None:
+        return "ref"
+    # climb `obj.name` / `mod::name` as long as the name is its last part
+    top = node
+    while parent is not None and parent.type in MEMBERS:
+        field = MEMBERS[parent.type]
+        last = parent.child_by_field_name(field) if field else (parent.named_children or [None])[0]
+        if last is None or last.id != top.id:
+            break
+        top, parent = parent, parent.parent
+    if parent is not None:
+        for field in CALLS.get(parent.type, ()):
+            target = parent.child_by_field_name(field)
+            if target is not None and target.id == top.id:
+                return "call"
+        if parent.type in DEFINES:
+            name = parent.child_by_field_name("name")
+            if name is not None and name.id == top.id:
+                return "def"
+    up = node.parent
+    for _ in range(6):
+        if up is None:
+            break
+        if up.type in IMPORTS:
+            return "import"
+        up = up.parent
+    return "ref"
+
+
+def _parse_names(text: str, lang: str) -> dict[str, dict[int, str]] | None:
+    """name -> {line: strongest kind on that line}, for every identifier in the file."""
+    parser = _parser(lang)
+    if parser is None:
+        return None
+    src = text.encode("utf-8", errors="replace")
+    rank = {"call": 3, "def": 2, "import": 1, "ref": 0}
+    out: dict[str, dict[int, str]] = defaultdict(dict)
+    stack = [parser.parse(src).root_node]
+    while stack:
+        node = stack.pop()
+        if node.type in IDENTIFIERS:
+            name = src[node.start_byte:node.end_byte].decode("utf-8", "replace").lstrip("#")
+            line, kind = node.start_point[0] + 1, _kind(node)
+            old = out[name].get(line)
+            if old is None or rank[kind] > rank[old]:
+                out[name][line] = kind
+        stack.extend(node.children)
+    return dict(out)
+
+
+def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrence]:
+    """Every line that mentions `name` (whole word), classified. Definitions come first, then calls."""
+    ident = re.sub(r"[^\w$]", "", str(name).replace("()", "").split(".")[-1].split("::")[-1])
+    if not ident:
+        return []
+    cache = index.__dict__.setdefault("_names_cache", {})
+    if ident in (memo := index.__dict__.setdefault("_occ_cache", {})):
+        return memo[ident][:limit]
+    rx = re.compile(rf"(?<![\w$]){re.escape(ident)}(?![\w$])")
+    spans = defaultdict(list)
+    for s in index.symbols:
+        spans[s.path].append(s)
+    out: list[Occurrence] = []
+    for path in index.files:
+        text = index.read(path)
+        if text is None or ident not in text:
+            continue
+        if path not in cache:
+            cache[path] = _parse_names(text, language_for(path))
+        names = cache[path]
+        found = (names or {}).get(ident, {})
+        for i, line in enumerate(split_lines(text), 1):
+            if len(line) > 5000 or not rx.search(line):
+                continue
+            inner = min((s for s in spans[path] if s.start <= i <= s.end), key=lambda s: s.end - s.start, default=None)
+            kind = found.get(i)
+            if kind is None:
+                code = code_lines(index, path)
+                kind = "text" if code is None else "string" if i in code else "comment"
+            within = inner.qualname if inner and not (kind == "def" and inner.name == ident) else ""
+            out.append(Occurrence(path, i, kind, line.strip()[:200], within))
+    order = {"def": 0, "call": 1, "ref": 2, "import": 3, "text": 4, "string": 5, "comment": 6}
+    out.sort(key=lambda o: (order[o.kind], is_test_path(o.path), o.path, o.line))
+    memo[ident] = out
+    return out[:limit]
+
+
+def code_lines(index: RepoIndex, path: str) -> set[int] | None:
+    """Lines of a parsed file that hold code, i.e. anything besides comments and docstrings. None if not parsed."""
+    cache = index.__dict__.setdefault("_code_lines", {})
+    if path not in cache:
+        text, parser = index.read(path), _parser(language_for(path))
+        if text is None or parser is None:
+            cache[path] = None
+        else:
+            lines: set[int] = set()
+            stack = [parser.parse(text.encode("utf-8", errors="replace")).root_node]
+            while stack:
+                node = stack.pop()
+                if "comment" in node.type or _is_docstring(node):
+                    continue
+                if node.child_count == 0:
+                    lines.update(range(node.start_point[0] + 1, node.end_point[0] + 2))
+                stack.extend(node.children)
+            cache[path] = lines
+    return cache[path]
+
+
+def _is_docstring(node) -> bool:
+    if node.type != "expression_statement" or node.named_child_count != 1:
+        return False
+    return node.named_children[0].type in ("string", "concatenated_string")

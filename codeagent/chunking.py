@@ -116,17 +116,27 @@ def language_for(path: str) -> str:
 
 
 @cache
-def _parser(lang: str):
-    """tree-sitter parser for lang, or None when the grammar package is not installed."""
+def _language(lang: str):
+    """tree-sitter language, or None when the grammar package is not installed."""
     if lang not in GRAMMARS:
         return None
     try:
         import tree_sitter as ts
 
         mod_name, fn = GRAMMARS[lang]
-        return ts.Parser(ts.Language(getattr(importlib.import_module(mod_name), fn)()))
+        return ts.Language(getattr(importlib.import_module(mod_name), fn)())
     except (ImportError, AttributeError, ValueError):
         return None
+
+
+def _parser(lang: str):
+    """A new parser per call: one parser used by two threads raises 'the parser is already in use'."""
+    language = _language(lang)
+    if language is None:
+        return None
+    import tree_sitter as ts
+
+    return ts.Parser(language)
 
 
 def chunk_file(path: str, text: str, max_lines: int = 60, overlap: int = 8) -> tuple[list[Chunk], list[Symbol]]:

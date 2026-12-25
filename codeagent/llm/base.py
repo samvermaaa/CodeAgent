@@ -10,6 +10,7 @@ Message format (provider adapters translate it):
 from __future__ import annotations
 
 import logging
+import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -17,6 +18,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+MAX_WAIT = 60  # seconds; providers often say how long to wait on a 429
 RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 
 
@@ -61,6 +63,7 @@ class LLMClient(ABC):
     provider: str = "?"
     model: str = "?"
     max_retries: int = 4
+    give_up_at: float | None = None  # time.monotonic(): no retry sleeps past this moment
 
     def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> LLMResponse:
         """Call the provider, retrying rate limits / transient errors with exponential backoff."""
@@ -73,7 +76,10 @@ class LLMClient(ABC):
                     "APIConnectionError", "APITimeoutError", "ConnectError", "ReadTimeout", "ServerError")
                 if not transient or attempt == self.max_retries:
                     raise LLMError(f"{self.provider} call failed: {exc}") from exc
-                wait = 2 ** (attempt + 1)
+                asked = re.search(r"retry\w*[\"': ]{1,5}(?:in |after )?(\d+)(?:\.\d+)?\s?s", str(exc), re.IGNORECASE)
+                wait = min(max(2 ** (attempt + 1), int(asked.group(1)) + 1 if asked else 0), MAX_WAIT)
+                if self.give_up_at is not None and time.monotonic() + wait > self.give_up_at:
+                    raise LLMError(f"{self.provider} is busy, try again in a minute: {exc}") from exc
                 logger.warning("%s returned %s; retry %d/%d in %ds", self.provider, status, attempt + 1,
                                self.max_retries, wait)
                 time.sleep(wait)

@@ -18,7 +18,7 @@ def client(settings, monkeypatch):
 
 def _script():
     return ScriptedLLM([LLMResponse(None, [ToolCall("1", "find_symbol", {"name": "login"})]),
-                        LLMResponse("Login is handled by `src/auth.py:31-36`.")])
+                        LLMResponse("Login is handled by `src/auth.py:31-35`.")])
 
 
 def test_health(client):

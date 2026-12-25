@@ -1,0 +1,325 @@
+{
+ "repo": "spf13/cobra",
+ "claims": [
+  {
+   "id": "cobra-01",
+   "text": "If a subcommand's `GroupID` was never registered on its parent, `checkCommandGroups` returns an error that `ExecuteC` passes back to the caller (`command.go:1205-1214`).",
+   "label": "false",
+   "kind": "behaviour",
+   "evidence": "command.go:1205-1214",
+   "why": "checkCommandGroups has no return value and panics on an undefined group."
+  },
+  {
+   "id": "cobra-02",
+   "text": "Invoking a command that has neither `Run` nor `RunE` and passing no arguments makes `ExecuteC` print help and return a nil error (`command.go:1148-1155`).",
+   "label": "true",
+   "kind": "behaviour",
+   "evidence": "command.go:1148-1155",
+   "why": "execute returns flag.ErrHelp for a non-runnable command (955-957) and ExecuteC turns ErrHelp into a help call plus `return cmd, nil`."
+  },
+  {
+   "id": "cobra-03",
+   "text": "Functions registered with `OnFinalize` run whenever a command's execution ends, including when `ParseFlags` rejects an unknown flag (`command.go:916-961`).",
+   "label": "false",
+   "kind": "comment",
+   "evidence": "command.go:916-961",
+   "why": "postRun is deferred at 961, but a ParseFlags error returns at 921, before the defer is registered."
+  },
+  {
+   "id": "cobra-04",
+   "text": "The `templateFuncs` map ships with eight built-in entries, including `trim`, `rpad`, `gt` and `eq` (`cobra.go:32-40`).",
+   "label": "false",
+   "kind": "count",
+   "evidence": "cobra.go:32-40",
+   "why": "The map literal has seven entries."
+  },
+  {
+   "id": "cobra-05",
+   "text": "`validateExclusiveFlagGroups` returns an error unless exactly one flag of the group is set, so leaving all of them unset fails validation (`flag_groups.go:188-207`).",
+   "label": "false",
+   "kind": "condition",
+   "evidence": "flag_groups.go:188-207",
+   "why": "Groups with zero or one set flags are skipped with continue; only two or more set flags give an error."
+  },
+  {
+   "id": "cobra-06",
+   "text": "`GetActiveHelpConfig` consults the program-specific variable only if `COBRA_ACTIVE_HELP` is not set to \"0\" (`active_help.go:47-53`).",
+   "label": "true",
+   "kind": "condition",
+   "evidence": "active_help.go:47-53",
+   "why": "The program-specific os.Getenv is inside `if activeHelpCfg != activeHelpGlobalDisable`, where the constant is \"0\"."
+  },
+  {
+   "id": "cobra-07",
+   "text": "The default `completion` command gets four subcommands, one per supported shell, all attached in a single `AddCommand` call (`completions.go:804-929`).",
+   "label": "true",
+   "kind": "count",
+   "evidence": "completions.go:804-929",
+   "why": "The call is completionCmd.AddCommand(bash, zsh, fish, powershell)."
+  },
+  {
+   "id": "cobra-08",
+   "text": "When `SuggestionsMinimumDistance` is zero or negative, `findSuggestions` sets it to 3 before collecting suggestions (`command.go:781-796`).",
+   "label": "false",
+   "kind": "default",
+   "evidence": "command.go:781-796",
+   "why": "It is set to 2."
+  },
+  {
+   "id": "cobra-09",
+   "text": "During completion, once one flag of a mutually exclusive group is set, `enforceFlagGroupsForCompletion` hides every flag of that group, the one already set included.",
+   "label": "false",
+   "kind": "condition",
+   "evidence": "flag_groups.go:273-289",
+   "why": "Hidden is set only under `if fName != flagName`, so the flag that is set stays visible."
+  },
+  {
+   "id": "cobra-10",
+   "text": "With no custom writers or functions set, `Usage` prints to standard error while `Help` prints to standard output.",
+   "label": "true",
+   "kind": "entity",
+   "evidence": "command.go:444-501",
+   "why": "The default UsageFunc writes to OutOrStderr() and the default HelpFunc writes to OutOrStdout()."
+  },
+  {
+   "id": "cobra-11",
+   "text": "`forceMultiLine` appends a newline only to strings longer than 60 bytes that do not already contain one (`doc/util.go:41-46`).",
+   "label": "true",
+   "kind": "condition",
+   "evidence": "doc/util.go:41-46",
+   "why": "The condition is `len(s) > 60 && !strings.Contains(s, \"\\n\")`."
+  },
+  {
+   "id": "cobra-12",
+   "text": "`ValidateFlagGroups` checks required-together groups first, then one-required groups, then mutually exclusive groups, and returns the first error it meets.",
+   "label": "true",
+   "kind": "order",
+   "evidence": "flag_groups.go:81-109",
+   "why": "The three validators are called in exactly that order at 99-107, each returning immediately on error."
+  },
+  {
+   "id": "cobra-13",
+   "text": "Calling `SetOutput(nil)` on a root command makes its default help text go to `os.Stderr` (`command.go:285-292`).",
+   "label": "false",
+   "kind": "comment",
+   "evidence": "command.go:285-292",
+   "why": "SetOutput(nil) just leaves outWriter nil, and the default HelpFunc then writes to OutOrStdout(), i.e. os.Stdout (393-420, 496)."
+  },
+  {
+   "id": "cobra-14",
+   "text": "`getEnvConfig` reads the program-specific environment variable first and falls back to the `COBRA_`-prefixed one when the first is empty.",
+   "label": "true",
+   "kind": "order",
+   "evidence": "completions.go:1018-1024",
+   "why": "It reads configEnvVar(root name) and only when that is \"\" reads the variable with the COBRA prefix."
+  },
+  {
+   "id": "cobra-15",
+   "text": "`GenManTreeFromOpts` joins command names with an underscore when `CommandSeparator` is left empty, although `GenManTree` passes a hyphen (`doc/man_docs.go:38-69`).",
+   "label": "true",
+   "kind": "default",
+   "evidence": "doc/man_docs.go:38-69",
+   "why": "separator starts as \"_\" and is replaced only by a non-empty option; GenManTree sets CommandSeparator to \"-\"."
+  },
+  {
+   "id": "cobra-16",
+   "text": "In the legacy bash generator, command aliases are emitted by `writeFlags`, which calls `writeCmdAliases` for each available subcommand (`bash_completions.go:447-457`).",
+   "label": "false",
+   "kind": "caller",
+   "evidence": "bash_completions.go:447-457",
+   "why": "writeCmdAliases is called from writeCommands, not from writeFlags."
+  },
+  {
+   "id": "cobra-17",
+   "text": "`OnlyValidArgs` accepts every positional argument when the command's `ValidArgs` slice is empty, returning nil without comparing anything (`args.go:51-66`).",
+   "label": "true",
+   "kind": "condition",
+   "evidence": "args.go:51-66",
+   "why": "All checking is inside `if len(cmd.ValidArgs) > 0`; otherwise the function returns nil."
+  },
+  {
+   "id": "cobra-18",
+   "text": "Calling `ExecuteC` on a subcommand does not run that subcommand directly; it hands over to `ExecuteC` on the root of the tree (`command.go:1084-1092`).",
+   "label": "true",
+   "kind": "caller",
+   "evidence": "command.go:1084-1092",
+   "why": "If c.HasParent() the function returns c.Root().ExecuteC()."
+  },
+  {
+   "id": "cobra-19",
+   "text": "The built-in `completion bash` subcommand produces its script by calling `GenBashCompletion` on the root command (`completions.go:804-834`).",
+   "label": "false",
+   "kind": "caller",
+   "evidence": "completions.go:804-834",
+   "why": "Its RunE calls cmd.Root().GenBashCompletionV2."
+  },
+  {
+   "id": "cobra-20",
+   "text": "With `EnablePrefixMatching` on, `findNext` returns nil when two subcommands share the typed prefix and neither matches it exactly by name or alias.",
+   "label": "true",
+   "kind": "condition",
+   "evidence": "command.go:798-817",
+   "why": "Prefix matches are collected and returned only if len(matches) == 1; otherwise nil is returned."
+  },
+  {
+   "id": "cobra-21",
+   "text": "`MarkZshCompPositionalArgumentFile` ignores both the argument position and the patterns it receives and simply returns nil (`zsh_completions.go:55-57`).",
+   "label": "true",
+   "kind": "behaviour",
+   "evidence": "zsh_completions.go:55-57",
+   "why": "The whole function body is `return nil`."
+  },
+  {
+   "id": "cobra-22",
+   "text": "Generating the legacy bash script can reorder a command's own `ValidArgs`, because `writeRequiredNouns` sorts that slice in place (`bash_completions.go:615-627`).",
+   "label": "true",
+   "kind": "behaviour",
+   "evidence": "bash_completions.go:615-627",
+   "why": "sort.Strings(cmd.ValidArgs) sorts the command's slice itself, not a copy."
+  },
+  {
+   "id": "cobra-23",
+   "text": "The numeric value of `ShellCompDirectiveNoFileComp` is 2, so a completion that returns only this directive ends with the line `:2`.",
+   "label": "false",
+   "kind": "default",
+   "evidence": "completions.go:56-96",
+   "why": "With 1 << iota, Error is 1, NoSpace is 2 and NoFileComp is 4."
+  },
+  {
+   "id": "cobra-24",
+   "text": "`execute` runs the `OnInitialize` functions before it calls `ParseFlags`, so those functions see flags at their default values (`command.go:916-961`).",
+   "label": "false",
+   "kind": "order",
+   "evidence": "command.go:916-961",
+   "why": "ParseFlags is called at 919 and preRun, which runs the initializers, only at 959."
+  },
+  {
+   "id": "cobra-25",
+   "text": "`Eq` in `cobra.go` returns false for two equal booleans, since its switch on the first argument has no boolean case and falls through to the final return.",
+   "label": "true",
+   "kind": "comment",
+   "evidence": "cobra.go:144-157",
+   "why": "The switch handles only array/chan/map/slice (panic), signed ints and strings; a bool reaches `return false`, although the docstring says unsupported types panic."
+  },
+  {
+   "id": "cobra-26",
+   "text": "`bash_completions.go` declares five exported annotation constants, among them `BashCompFilenameExt`, `BashCompCustom` and `BashCompSubdirsInDir`.",
+   "label": "false",
+   "kind": "count",
+   "evidence": "bash_completions.go:28-34",
+   "why": "The const block declares four: BashCompFilenameExt, BashCompCustom, BashCompOneRequiredFlag and BashCompSubdirsInDir."
+  },
+  {
+   "id": "cobra-27",
+   "text": "`GenMarkdownTreeCustom` writes the page for the current command first and then recurses into its available subcommands.",
+   "label": "false",
+   "kind": "order",
+   "evidence": "doc/md_docs.go:133-158",
+   "why": "The loop recursing into cmd.Commands() (134-141) comes before os.Create for the current command (145)."
+  },
+  {
+   "id": "cobra-28",
+   "text": "`MarkFlagsRequiredTogether` skips any name that does not match a defined flag and annotates the remaining flags in the group (`flag_groups.go:33-45`).",
+   "label": "false",
+   "kind": "behaviour",
+   "evidence": "flag_groups.go:33-45",
+   "why": "It panics as soon as Lookup returns nil for a name."
+  },
+  {
+   "id": "cobra-29",
+   "text": "If `yaml.Marshal` fails, `GenYamlCustom` returns the marshalling error to its caller without writing anything to the output writer.",
+   "label": "false",
+   "kind": "behaviour",
+   "evidence": "doc/yaml_docs.go:137-141",
+   "why": "On a Marshal error it prints the error and calls os.Exit(1)."
+  },
+  {
+   "id": "cobra-30",
+   "text": "`GenYamlCustom` takes a `linkHandler` parameter but never calls it; the see-also entries are built from command paths and short descriptions (`doc/yaml_docs.go:93-147`).",
+   "label": "true",
+   "kind": "caller",
+   "evidence": "doc/yaml_docs.go:93-147",
+   "why": "linkHandler does not appear anywhere in the body; SeeAlso entries are CommandPath()+\" - \"+Short."
+  },
+  {
+   "id": "cobra-31",
+   "text": "Leaving `SuggestFor` aside, `SuggestionsFor` proposes a subcommand only if its name is within the Levenshtein limit and also starts with the typed text (`command.go:863-881`).",
+   "label": "false",
+   "kind": "condition",
+   "evidence": "command.go:863-881",
+   "why": "The check is `suggestByLevenshtein || suggestByPrefix`, so either one is enough."
+  },
+  {
+   "id": "cobra-32",
+   "text": "A command's own `PreRun` hook has already run by the time Cobra reports a missing required flag, because `execute` calls `ValidateRequiredFlags` after it (`command.go:999-1012`).",
+   "label": "true",
+   "kind": "order",
+   "evidence": "command.go:999-1012",
+   "why": "PreRunE/PreRun are invoked at 999-1005 and ValidateRequiredFlags only at 1007."
+  },
+  {
+   "id": "cobra-33",
+   "text": "`ValidateArgs` falls back to `legacyArgs` when the command's `Args` field is nil (`command.go:1172-1177`).",
+   "label": "false",
+   "kind": "entity",
+   "evidence": "command.go:1172-1177",
+   "why": "It falls back to ArbitraryArgs; legacyArgs is used by Find."
+  },
+  {
+   "id": "cobra-34",
+   "text": "Of the four unexported default constants for Cobra's global switches, only `defaultCommandSorting` is true; the other three are false (`cobra.go:45-50`).",
+   "label": "true",
+   "kind": "count",
+   "evidence": "cobra.go:45-50",
+   "why": "The const block has four entries: sorting is true; prefix matching, case insensitivity and traversing run hooks are false."
+  },
+  {
+   "id": "cobra-35",
+   "text": "If the man page header has no `Date` and `SOURCE_DATE_EPOCH` holds a non-numeric value, `GenMan` returns an error instead of falling back to the current time.",
+   "label": "true",
+   "kind": "condition",
+   "evidence": "doc/man_docs.go:118-141",
+   "why": "fillHeader returns an \"invalid SOURCE_DATE_EPOCH\" error when ParseInt fails, and GenMan returns that error (109-111)."
+  },
+  {
+   "id": "cobra-36",
+   "text": "`manPrintFlags` leaves a flag out of the man page only when it is both deprecated and hidden (`doc/man_docs.go:159-163`).",
+   "label": "false",
+   "kind": "condition",
+   "evidence": "doc/man_docs.go:159-163",
+   "why": "The check is `len(flag.Deprecated) > 0 || flag.Hidden`, so either one is enough."
+  },
+  {
+   "id": "cobra-37",
+   "text": "`GenPowerShellCompletion` writes a script without completion descriptions; the variant that includes them is `GenPowerShellCompletionWithDesc` (`powershell_completions.go:335-350`).",
+   "label": "true",
+   "kind": "default",
+   "evidence": "powershell_completions.go:335-350",
+   "why": "GenPowerShellCompletion passes includeDesc=false and GenPowerShellCompletionWithDesc passes true."
+  },
+  {
+   "id": "cobra-38",
+   "text": "When the Windows mousetrap hook fires, `preExecHook` ends the process with exit code 1, whether it slept for the display duration or waited for return (`command_win.go:30-41`).",
+   "label": "true",
+   "kind": "behaviour",
+   "evidence": "command_win.go:30-41",
+   "why": "os.Exit(1) follows the if/else, so both branches reach it."
+  },
+  {
+   "id": "cobra-39",
+   "text": "`MousetrapDisplayDuration` is initialised to ten seconds, and setting it to 0 makes the Windows message wait for the return key (`cobra.go:77-81`).",
+   "label": "false",
+   "kind": "default",
+   "evidence": "cobra.go:77-81",
+   "why": "It is initialised to 5 * time.Second."
+  },
+  {
+   "id": "cobra-40",
+   "text": "`InitDefaultCompletionCmd` never adds a `completion` command to a program without subcommands, even if the user runs `completion bash` explicitly.",
+   "label": "false",
+   "kind": "comment",
+   "evidence": "completions.go:785-799",
+   "why": "Without subcommands it removes the command only if Find(args) shows it is not being called; when the user calls it, it is kept."
+  }
+ ]
+}

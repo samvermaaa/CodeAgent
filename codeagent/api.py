@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from collections import OrderedDict, defaultdict, deque
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from codeagent import __version__
 from codeagent.config import Settings, get_settings
-from codeagent.index import RepoIndex, get_index
+from codeagent.index import RepoIndex, get_index, is_stale
 from codeagent.llm import LLMError, create_llm
 from codeagent.sources import SourceError
 
@@ -36,17 +37,22 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "P
 _CACHE: OrderedDict[str, RepoIndex] = OrderedDict()
 _CACHE_MAX = 6
 _LOCK = threading.Lock()
-_BUILD_LOCKS: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+_BUILD_LOCKS = [threading.Lock() for _ in range(64)]  # shared by hash, so the list never grows
 _HITS: defaultdict[str, deque] = defaultdict(deque)
+REQUEST_BUDGET_S = 240
+TRUST_PROXY = bool(os.environ.get("VERCEL") or os.environ.get("CODEAGENT_TRUST_PROXY"))
+VERIFY_BUDGET_S = 110  # hosted functions stop at 300 s; the agent itself needs part of that
 RATE_LIMIT, RATE_WINDOW = 30, 600  # shortcut: per-process limiter; use Redis/Upstash when running many instances
 
 
 def _index(source: str, settings: Settings, refresh: bool = False) -> RepoIndex:
-    with _BUILD_LOCKS[source]:  # concurrent requests for one repo build it once
-        if not refresh and source in _CACHE:
-            with _LOCK:
+    with _BUILD_LOCKS[hash(source) % len(_BUILD_LOCKS)]:  # concurrent requests for one repo build it once
+        with _LOCK:
+            cached = _CACHE.get(source)
+            if cached is not None:
                 _CACHE.move_to_end(source)
-            return _CACHE[source]
+        if cached is not None and not refresh and not is_stale(cached, settings):
+            return cached
         try:
             idx = get_index(source, settings, refresh=refresh)
         except SourceError as exc:
@@ -65,8 +71,14 @@ def require_auth(authorization: str | None = Header(default=None)) -> None:
 
 
 def rate_limit(request: Request) -> None:
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0]
-    now, hits = time.time(), _HITS[ip]
+    ip = request.client.host if request.client else "?"
+    if TRUST_PROXY:  # anyone can send this header, so it counts only behind a proxy that overwrites it
+        ip = (request.headers.get("x-forwarded-for") or ip).split(",")[0].strip()
+    now = time.time()
+    if len(_HITS) > 5_000:
+        for old in [k for k, h in _HITS.items() if not h or h[-1] < now - RATE_WINDOW]:
+            _HITS.pop(old, None)
+    hits = _HITS[ip]
     while hits and hits[0] < now - RATE_WINDOW:
         hits.popleft()
     if len(hits) >= RATE_LIMIT:
@@ -86,7 +98,9 @@ def llm_settings(x_llm_provider: str | None = Header(default=None), x_llm_key: s
 
 def _llm(settings: Settings):
     try:
-        return create_llm(settings)
+        llm = create_llm(settings)
+        llm.give_up_at = time.monotonic() + REQUEST_BUDGET_S
+        return llm
     except (ValueError, ImportError) as exc:
         raise HTTPException(400, f"LLM not configured: {exc}. Pass X-LLM-Provider and X-LLM-Key.") from exc
 
@@ -117,6 +131,12 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=4000)
     history: list[Turn] = Field(default_factory=list, max_length=16)
     max_steps: int = Field(8, ge=1, le=12)
+    verify: bool = Field(True, description="Check every statement against the code and correct wrong ones")
+
+
+class VerifyRequest(BaseModel):
+    source: str = Source
+    text: str = Field(..., min_length=1, max_length=20_000, description="An AI answer, README section, PR text...")
 
 
 class AssessRequest(BaseModel):
@@ -160,33 +180,70 @@ def ask(body: AskRequest, settings: Settings = Depends(llm_settings)) -> dict[st
     from codeagent.agent import ask as run
 
     idx = _index(body.source, get_settings())
-    result = run(body.question, idx, _llm(settings), body.max_steps, [t.model_dump() for t in body.history])
+    result = run(body.question, idx, _llm(settings), body.max_steps, [t.model_dump() for t in body.history],
+                 verify=body.verify)
     return {"repo": idx.summary(), **result.to_dict()}
+
+
+@app.post("/api/verify", dependencies=[Depends(require_auth), Depends(rate_limit)])
+def verify(body: VerifyRequest, settings: Settings = Depends(llm_settings)) -> dict[str, Any]:
+    """Check each statement in `text` against the code: supported, contradicted, miscited or unproven."""
+    from codeagent.verify import Verifier
+
+    llm = _llm(settings)
+    return Verifier(_index(body.source, get_settings()), llm, budget_s=VERIFY_BUDGET_S).check(body.text).to_dict()
+
+
+@app.post("/api/verify/stream", dependencies=[Depends(require_auth), Depends(rate_limit)])
+def verify_stream(body: VerifyRequest, settings: Settings = Depends(llm_settings)) -> StreamingResponse:
+    """Server-sent events: repo, claims, verdict (a later one for the same id replaces it), report, done."""
+    from codeagent.verify import Verifier
+
+    llm = _llm(settings)
+
+    def events():
+        yield {"type": "status", "text": "Indexing repository…"}
+        idx = _index(body.source, get_settings())
+        yield {"type": "repo", "repo": idx.summary()}
+        for ev in Verifier(idx, llm, budget_s=VERIFY_BUDGET_S).stream(body.text):
+            yield {k: v for k, v in ev.items() if not k.startswith("_")}
+        yield {"type": "done"}
+
+    return _stream(events)
 
 
 @app.post("/api/ask/stream", dependencies=[Depends(require_auth), Depends(rate_limit)])
 def ask_stream(body: AskRequest, settings: Settings = Depends(llm_settings)) -> StreamingResponse:
-    """Server-sent events: repo, tool_call, tool_result, thought, answer, done (or error)."""
+    """Server-sent events: repo, tool_call, tool_result, thought, answer, claims, verdict, done (or error)."""
     from codeagent.agent import stream_agent
 
     llm = _llm(settings)  # fail fast with a normal HTTP error if no key
 
     def events():
+        yield {"type": "status", "text": "Indexing repository…"}
+        idx = _index(body.source, get_settings())
+        yield {"type": "repo", "repo": idx.summary()}
+        yield from stream_agent(body.question, idx, llm, body.max_steps, [t.model_dump() for t in body.history],
+                                verify=body.verify, verify_budget_s=VERIFY_BUDGET_S)
+
+    return _stream(events)
+
+
+def _stream(events) -> StreamingResponse:
+    """Run a generator of events as SSE; a failure becomes an `error` event instead of a cut connection."""
+    def run():
         try:
-            yield _sse({"type": "status", "text": "Indexing repository…"})
-            idx = _index(body.source, get_settings())
-            yield _sse({"type": "repo", "repo": idx.summary()})
-            for ev in stream_agent(body.question, idx, llm, body.max_steps, [t.model_dump() for t in body.history]):
+            for ev in events():
                 yield _sse(ev)
         except HTTPException as exc:
             yield _sse({"type": "error", "message": exc.detail})
         except (LLMError, SourceError) as exc:
             yield _sse({"type": "error", "message": str(exc)[:400]})
         except Exception:  # noqa: BLE001 - surface as an event; details stay in server logs
-            logger.exception("ask/stream failed")
-            yield _sse({"type": "error", "message": "Internal error while answering"})
+            logger.exception("stream failed")
+            yield _sse({"type": "error", "message": "Internal error while working on this"})
 
-    return StreamingResponse(events(), media_type="text/event-stream",
+    return StreamingResponse(run(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

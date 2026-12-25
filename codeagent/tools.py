@@ -3,8 +3,8 @@ Read-only tools the agent can call. There is no write or exec tool, so the agent
 construction; the checks here cover what it can *read*: only indexed files (never ignored or
 secret files), only inside the repo root, with size caps so one call can't flood the context.
 
-The Toolbox also records every line range it has shown the model ("evidence"), which is how
-answer citations are verified afterwards.
+The Toolbox also records the exact lines it has shown the model ("evidence"), which is how answer
+citations are verified afterwards. A line that was cut, capped or only named does not count as shown.
 """
 
 from __future__ import annotations
@@ -18,11 +18,16 @@ from typing import Any
 from codeagent.chunking import split_lines
 from codeagent.index import RepoIndex
 from codeagent.profile import build_profile
+from codeagent.refs import occurrences
 from codeagent.safety import is_ignored, resolve_inside
 
 MAX_READ_LINES = 250
 MAX_GREP_RESULTS = 60
 MAX_PATTERN = 300
+MAX_LINE = 1000  # characters shown of one line
+MAX_RESULT_CHARS = 12_000  # what one tool call may put in front of the model
+HIT_LINES = 45  # lines shown per search hit
+PREVIEW_LINES = 5  # lines shown per find_symbol hit
 
 SCHEMAS: list[dict[str, Any]] = [
     {
@@ -70,7 +75,8 @@ SCHEMAS: list[dict[str, Any]] = [
     },
     {
         "name": "find_references",
-        "description": "Find usages of an identifier across the repo (word match, definitions excluded).",
+        "description": "Who uses a function/class/identifier: calls, references and imports from the syntax tree, with "
+                       "the enclosing function. Mentions in comments and strings are listed apart: they do not prove use.",
         "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
     },
     {
@@ -79,11 +85,18 @@ SCHEMAS: list[dict[str, Any]] = [
         "parameters": {"type": "object", "properties": {}},
     },
 ]
+RISKY_REGEX = re.compile(r"\([^()]*[+*][^()]*\)[+*{]")
 TOOL_NAMES = frozenset(s["name"] for s in SCHEMAS)
 
 
 class ToolError(ValueError):
     pass
+
+
+def coverage(cited: tuple[int, int], shown: list[tuple[int, int]], lines: list[str]) -> float:
+    """Share of the cited, non-blank lines that were actually shown."""
+    want = [i for i in range(cited[0], cited[1] + 1) if i <= len(lines) and lines[i - 1].strip()]
+    return sum(any(s <= i <= e for s, e in shown) for i in want) / len(want) if want else 0.0
 
 
 def normalise_path(path: str) -> str:
@@ -123,7 +136,7 @@ class Toolbox:
             return fn(**args)
         except ToolError as exc:
             return {"error": str(exc)}
-        except TypeError as exc:
+        except (TypeError, ValueError) as exc:
             return {"error": f"Bad arguments for {name}: {exc}"}
 
     # ------------------------------------------------------------------ helpers
@@ -141,22 +154,50 @@ class Toolbox:
     def _see(self, path: str, start: int, end: int) -> None:
         self.evidence[path].append((start, end))
 
+    def _show(self, path: str, start: int, end: int, budget: int = MAX_RESULT_CHARS) -> tuple[str, int]:
+        """Numbered lines start..end that fit the budget, and the last line shown. Only those become evidence."""
+        lines = self._lines(path)
+        end = min(end, len(lines))
+        width, out, used, last = len(str(end)), [], 0, start - 1
+        for i in range(start, end + 1):
+            text = lines[i - 1]
+            row = f"{i:>{width}}| {text[:MAX_LINE]}" + (" …[line cut]" if len(text) > MAX_LINE else "")
+            used += len(row) + 1
+            if used > budget and out:
+                break
+            out.append(row)
+            last = i
+        if out:
+            self._see(path, start, last)
+        return "\n".join(out), last
+
     # ------------------------------------------------------------------ tools
     def _t_search_code(self, query: str, k: int = 8, path_prefix: str | None = None) -> dict:
         k = max(1, min(int(k), 15))
         hits = self.index.search(str(query)[:500], k=k, path_prefix=path_prefix)
+        results, budget = [], MAX_RESULT_CHARS
         for h in hits:
-            self._see(h.chunk.path, h.chunk.start, h.chunk.end)
-        return {"results": [h.to_dict(max_lines=45) for h in hits]}
+            c = h.chunk
+            text, last = self._show(c.path, c.start, min(c.end, c.start + HIT_LINES - 1), budget)
+            item = {"path": c.path, "start": c.start, "end": c.end, "symbol": c.symbol, "kind": c.kind, "text": text}
+            if last < c.end:
+                item["note"] = f"shown up to line {last}; read_file for the rest"
+            results.append(item)
+            budget -= len(text)
+            if budget < 400:
+                break
+        return {"results": results}
 
     def _t_grep(self, pattern: str, path_glob: str | None = None, ignore_case: bool = True) -> dict:
         pattern = str(pattern)[:MAX_PATTERN]
         flags = re.IGNORECASE if ignore_case else 0
         try:
             rx = re.compile(pattern, flags)
+            if RISKY_REGEX.search(pattern):  # nested quantifiers can take exponential time
+                raise ToolError("Pattern has nested quantifiers like (a+)+; simplify it")
         except re.error:
             rx = re.compile(re.escape(pattern), flags)
-        matches, files_hit = [], set()
+        matches, files_hit, budget = [], set(), MAX_RESULT_CHARS
         for path in self.index.files:
             if path_glob and not (fnmatch.fnmatch(path, path_glob) or fnmatch.fnmatch(path.rsplit("/", 1)[-1], path_glob)):
                 continue
@@ -166,25 +207,27 @@ class Toolbox:
                 continue
             for i, line in enumerate(lines, 1):
                 if len(line) < 2000 and rx.search(line):
-                    matches.append({"path": path, "line": i, "text": line.strip()[:200]})
+                    text = line.strip()[:200]
+                    budget -= len(path) + len(text) + 40
+                    if len(matches) >= MAX_GREP_RESULTS or budget < 0:
+                        return {"matches": matches, "truncated": True}
+                    matches.append({"path": path, "line": i, "text": text})
                     files_hit.add(path)
                     self._see(path, i, i)
-                    if len(matches) >= MAX_GREP_RESULTS:
-                        return {"matches": matches, "truncated": True}
         return {"matches": matches, "files": len(files_hit), "truncated": False}
 
     def _t_read_file(self, path: str, start_line: int = 1, end_line: int | None = None) -> dict:
         path = normalise_path(path)
-        lines = self._lines(path)
-        total = len(lines)
+        total = len(self._lines(path))
         start = max(1, int(start_line))
         end = min(total, int(end_line) if end_line else start + MAX_READ_LINES - 1, start + MAX_READ_LINES - 1)
         if start > total:
             raise ToolError(f"{path} has only {total} lines")
-        self._see(path, start, end)
-        width = len(str(end))
-        body = "\n".join(f"{i:>{width}}| {lines[i - 1]}" for i in range(start, end + 1))
-        return {"path": path, "start_line": start, "end_line": end, "total_lines": total, "content": body}
+        body, last = self._show(path, start, max(start, end))
+        out = {"path": path, "start_line": start, "end_line": last, "total_lines": total, "content": body}
+        if last < end:
+            out["note"] = f"cut at line {last} to stay within the size limit; continue from start_line={last + 1}"
+        return out
 
     def _t_list_dir(self, path: str = ".", depth: int = 2) -> dict:
         prefix = "" if path.strip("./") == "" else path.strip("/").rstrip("/") + "/"
@@ -211,30 +254,28 @@ class Toolbox:
         if not found:
             low = name.lower()
             found = [s for s in syms if low in s.qualname.lower()][:20]
-        for s in found[:20]:
-            self._see(s.path, s.start, s.end)
-        return {"symbols": [{"name": s.qualname, "kind": s.kind, "path": s.path, "start": s.start, "end": s.end}
-                            for s in found[:20]], "total": len(found)}
+        out = []
+        for n, s in enumerate(found[:20]):
+            item = {"name": s.qualname, "kind": s.kind, "path": s.path, "start": s.start, "end": s.end}
+            if n < 5:  # a location is not evidence of what the code does: show the first lines, cite only those
+                item["preview"], _ = self._show(s.path, s.start, min(s.end, s.start + PREVIEW_LINES - 1), 1500)
+            out.append(item)
+        return {"symbols": out, "total": len(found)}
 
     def _t_find_references(self, name: str) -> dict:
-        ident = re.sub(r"[^\w$]", "", str(name).split(".")[-1])
-        if not ident:
+        found = [o for o in occurrences(self.index, name) if o.kind != "def"]
+        if not re.search(r"\w", str(name)):
             raise ToolError("name must be an identifier")
-        defs = {(s.path, s.start) for s in self.index.symbols if s.name == ident}
-        rx = re.compile(rf"(?<![\w$]){re.escape(ident)}(?![\w$])")
-        refs = []
-        for path in self.index.files:
-            try:
-                lines = self._lines(path)
-            except ToolError:
-                continue
-            for i, line in enumerate(lines, 1):
-                if (path, i) not in defs and len(line) < 2000 and rx.search(line):
-                    refs.append({"path": path, "line": i, "text": line.strip()[:200]})
-                    self._see(path, i, i)
-                    if len(refs) >= MAX_GREP_RESULTS:
-                        return {"references": refs, "truncated": True}
-        return {"references": refs, "truncated": False}
+        uses = [o for o in found if o.kind not in ("comment", "string")]
+        mentions = [o for o in found if o.kind in ("comment", "string")]
+        shown = uses[:MAX_GREP_RESULTS]
+        for o in [*shown, *mentions[:8]]:
+            self._see(o.path, o.line, o.line)
+        out = {"references": [o.to_dict() for o in shown], "calls": sum(o.kind == "call" for o in uses),
+               "truncated": len(uses) > len(shown)}
+        if mentions:
+            out["only_mentioned_in_comments_or_strings"] = [o.to_dict() for o in mentions[:8]]
+        return out
 
     def _t_repo_overview(self) -> dict:
         return build_profile(self.index)

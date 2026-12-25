@@ -1,0 +1,325 @@
+{
+  "repo": "samvermaaa/FounderOS",
+  "claims": [
+    {
+      "id": "founderos-01",
+      "text": "Once all SMTP attempts have failed, `send_email` calls `BounceService.record_bounce`, which marks the lead as `lost` (`app/email/mailer.py:293-304`).",
+      "label": "false",
+      "kind": "comment",
+      "evidence": "app/email/mailer.py:293-304",
+      "why": "The failure path only logs and calls log_action; record_bounce is never called anywhere outside docstrings."
+    },
+    {
+      "id": "founderos-02",
+      "text": "`test_webhook` imports `dispatch_event` from `app.webhooks.service`, whereas the repository defines that function in `app/webhooks/webhooks.py` (`app/webhooks/routes.py:160-165`).",
+      "label": "true",
+      "kind": "entity",
+      "evidence": "app/webhooks/routes.py:160-165",
+      "why": "The import names app.webhooks.service, no such file exists, and dispatch_event is defined at app/webhooks/webhooks.py:40."
+    },
+    {
+      "id": "founderos-03",
+      "text": "The one-click reply links in outgoing emails are handled by the `tracking_bp` blueprint in `app/tracking/routes.py`, which sets the lead's status to `replied`.",
+      "label": "false",
+      "kind": "entity",
+      "evidence": "app/leads/routes.py:217-276",
+      "why": "The links point to /leads/reply, handled by reply() on leads_bp in app/leads/routes.py; tracking_bp only serves /track/open."
+    },
+    {
+      "id": "founderos-04",
+      "text": "The `/api/automation/send-intros` endpoint is rate limited in memory to five calls per IP address in a 60-second window.",
+      "label": "false",
+      "kind": "count",
+      "evidence": "app/api/routes.py:33-44",
+      "why": "RATE_CALLS is 3 with RATE_WINDOW 60, so the fourth call in the window is refused."
+    },
+    {
+      "id": "founderos-05",
+      "text": "`send_lead_intro_email` first commits the lead as `contacted` with stage 1 and then calls `send_email` to deliver the message (`app/email/mailer.py:348-380`).",
+      "label": "false",
+      "kind": "order",
+      "evidence": "app/email/mailer.py:348-380",
+      "why": "send_email is called first and the lead is updated and committed only if it returned True."
+    },
+    {
+      "id": "founderos-06",
+      "text": "Between sends, `run_send_intros` pauses for a random interval of 60 to 240 seconds so the traffic looks human (`scripts/send_intros.py:32-34`).",
+      "label": "false",
+      "kind": "default",
+      "evidence": "scripts/send_intros.py:32-34",
+      "why": "SEND_DELAY_MIN and SEND_DELAY_MAX in this script are 8 and 25; 60-240 belongs to followup_engine.py."
+    },
+    {
+      "id": "founderos-07",
+      "text": "`AuthService.get_current_user` looks for a token in the `Authorization` bearer header first, then in `X-Auth-Token`, and finally in the `auth_token` cookie.",
+      "label": "true",
+      "kind": "order",
+      "evidence": "app/auth/service.py:195-202",
+      "why": "The if/elif/elif chain checks exactly these sources in this order."
+    },
+    {
+      "id": "founderos-08",
+      "text": "`BounceService.validate_email` checks the domain by resolving it with `socket.getaddrinfo`, so a domain without any MX record can still pass as valid (`app/bounce/service.py:158-163`).",
+      "label": "true",
+      "kind": "comment",
+      "evidence": "app/bounce/service.py:158-163",
+      "why": "The code calls socket.getaddrinfo(domain, None) and returns Valid on success; no MX query is made despite the comment."
+    },
+    {
+      "id": "founderos-09",
+      "text": "Each of the three entries in `FOLLOWUP_RULES` requires the lead's status to be `contacted` before that follow-up can be sent (`app/automation/followup_engine.py:46-50`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "app/automation/followup_engine.py:46-50",
+      "why": "Only the stage 1 rule sets status_check='contacted'; stages 2 and 3 use None."
+    },
+    {
+      "id": "founderos-10",
+      "text": "After a CSV upload, the `import_leads` route calls `PersonalizationService.enqueue_batch` so that intro lines are generated for the newly imported leads.",
+      "label": "false",
+      "kind": "caller",
+      "evidence": "app/leads/routes.py:396-418",
+      "why": "import_leads only starts the import job and an enrichment thread; enqueue_batch has no caller in the repo."
+    },
+    {
+      "id": "founderos-11",
+      "text": "If the database lookup inside `BounceService.is_suppressed` raises an exception, the method logs the error and returns False, so the address counts as sendable.",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "app/bounce/service.py:134-136",
+      "why": "The except block logs and returns False with a fail-open comment."
+    },
+    {
+      "id": "founderos-12",
+      "text": "In `_compute_score`, the deliverability score is adjusted based on five metrics before the result is clamped to the 0-100 range (`app/deliverability/service.py:227-257`).",
+      "label": "false",
+      "kind": "count",
+      "evidence": "app/deliverability/service.py:227-257",
+      "why": "The function reads only four metrics: bounce_rate, open_rate, reply_rate and spam_rate; send_volume is never used."
+    },
+    {
+      "id": "founderos-13",
+      "text": "If neither `g`, the JWT payload nor a valid `X-Workspace-ID` header supplies a workspace, `get_current_workspace_id` falls back to workspace 1 (`app/workspace/service.py:129-148`).",
+      "label": "true",
+      "kind": "default",
+      "evidence": "app/workspace/service.py:129-148",
+      "why": "After the three lookups the function ends with return 1."
+    },
+    {
+      "id": "founderos-14",
+      "text": "During a CSV import, `_validate_row` rejects a row with an empty name, just as it rejects a row with no email (`app/imports/processor.py:113-122`).",
+      "label": "false",
+      "kind": "behaviour",
+      "evidence": "app/imports/processor.py:113-122",
+      "why": "An empty name adds no error; it is filled from the email's local part or 'Unknown'."
+    },
+    {
+      "id": "founderos-15",
+      "text": "The seed script imports `User` from `app.database.models`, although that class is defined in `app/database/new_models.py` (`scripts/seed.py:10-12`).",
+      "label": "true",
+      "kind": "entity",
+      "evidence": "scripts/seed.py:10-12",
+      "why": "models.py defines only Lead and Log (plus PriorityScore), while class User is in new_models.py."
+    },
+    {
+      "id": "founderos-16",
+      "text": "Each time `enrich_lead` runs for a company domain, it overwrites the lead's existing `industry`, `website` and `company_size` with freshly computed values.",
+      "label": "false",
+      "kind": "behaviour",
+      "evidence": "app/enrichment/engine.py:171-181",
+      "why": "A column is set only when `not getattr(lead, col, None)`, so existing non-empty values are kept."
+    },
+    {
+      "id": "founderos-17",
+      "text": "`start_scheduler` calls `add_job` four times but uses only three distinct job ids, because `send_intros` is registered twice (`app/automation/scheduler.py:183-214`).",
+      "label": "true",
+      "kind": "count",
+      "evidence": "app/automation/scheduler.py:183-214",
+      "why": "The four calls use ids run_followups, send_intros, send_intros and check_replies."
+    },
+    {
+      "id": "founderos-18",
+      "text": "`load_template` looks for the campaign's own file first, then for the matching `default_` file, and returns None when neither can be read (`app/ai/campaign_templates.py:68-83`).",
+      "label": "true",
+      "kind": "order",
+      "evidence": "app/ai/campaign_templates.py:68-83",
+      "why": "The loop iterates over the campaign candidate then the default candidate, and returns None afterwards."
+    },
+    {
+      "id": "founderos-19",
+      "text": "`AuthService.login` gives a deactivated user the same \"Invalid email or password.\" error that it gives for a wrong password (`app/auth/service.py:164-167`).",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "app/auth/service.py:164-167",
+      "why": "Both the not-active branch and the failed check_password branch return the identical string."
+    },
+    {
+      "id": "founderos-20",
+      "text": "A webhook delivery that keeps failing sleeps twice, for 10 and then 60 seconds, and the 300-second entry in `RETRY_DELAYS` is never used (`app/webhooks/webhooks.py:157-173`).",
+      "label": "true",
+      "kind": "count",
+      "evidence": "app/webhooks/webhooks.py:157-173",
+      "why": "Sleep happens only when attempt < MAX_ATTEMPTS (3), so only RETRY_DELAYS[0] and [1] are read."
+    },
+    {
+      "id": "founderos-21",
+      "text": "For leads at stage 0, `run_followup_engine` calls `send_lead_intro_email` from `app/email/mailer.py` to deliver the first message.",
+      "label": "false",
+      "kind": "caller",
+      "evidence": "app/automation/followup_engine.py:692-696",
+      "why": "The engine calls its own send_intro_email from followup_engine.py; send_lead_intro_email has no caller."
+    },
+    {
+      "id": "founderos-22",
+      "text": "Clicking any of the three one-click reply buttons, including \"Not interested\", makes the `reply` view set the lead's status to `replied` and reset `followup_stage` to 0.",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "app/leads/routes.py:260-276",
+      "why": "status='replied' and followup_stage=0 are set for every valid response; only the score differs."
+    },
+    {
+      "id": "founderos-23",
+      "text": "If the SMTP server keeps timing out, `send_email` makes two connection attempts in total before it gives up and returns False (`app/email/mailer.py:257-291`).",
+      "label": "false",
+      "kind": "count",
+      "evidence": "app/email/mailer.py:257-291",
+      "why": "MAX_RETRIES is 2 and the loop is range(1, MAX_RETRIES + 2), giving three attempts."
+    },
+    {
+      "id": "founderos-24",
+      "text": "The built-in generator in `generate_followup_email` adds a sentence naming the lead's company at stages 1 and 2, and leaves it out at stage 3.",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "app/ai/email_generator.py:273-278",
+      "why": "company_line is included only if company is set and stage in (1, 2)."
+    },
+    {
+      "id": "founderos-25",
+      "text": "Follow-up emails sent through `_send_and_update` carry no tracking pixel or reply buttons, since it calls `send_email` without a `lead_id` (`app/automation/followup_engine.py:549-561`).",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "app/automation/followup_engine.py:549-561",
+      "why": "send_email is called with only app, email, subject and body, and _build_message adds pixel and buttons only if lead_id and base_url are set."
+    },
+    {
+      "id": "founderos-26",
+      "text": "`ExperimentService.get_analytics` can declare a winner as soon as any one variant has 30 impressions, provided the reply-rate lead is at least 5 points (`app/experiments/service.py:180-189`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "app/experiments/service.py:180-189",
+      "why": "The check uses all(...), so every variant must have at least 30 impressions."
+    },
+    {
+      "id": "founderos-27",
+      "text": "The `require_role` decorator returns a 403 for every authenticated user whose role is missing from `allowed_roles`, and that includes admins (`app/auth/service.py:251-272`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "app/auth/service.py:251-272",
+      "why": "The 403 branch requires user_role != 'admin', so admins always pass."
+    },
+    {
+      "id": "founderos-28",
+      "text": "The scheduler runs `DomainHealthService.run_check` every 24 hours to refresh the sending domain's reputation score and alerts.",
+      "label": "false",
+      "kind": "comment",
+      "evidence": "app/automation/scheduler.py:184-214",
+      "why": "start_scheduler registers only run_followups, send_intros and check_replies; run_check has no caller, only docstrings mention the 24h schedule."
+    },
+    {
+      "id": "founderos-29",
+      "text": "`run_send_intros` has two callers: the `main` function of its own script and the `send_intros_endpoint` view in `app/api/routes.py`.",
+      "label": "true",
+      "kind": "caller",
+      "evidence": "app/api/routes.py:95-102",
+      "why": "The only two call sites are scripts/send_intros.py:269 and app/api/routes.py:98."
+    },
+    {
+      "id": "founderos-30",
+      "text": "The default `admin`, `manager`, `salesrep` and `viewer` roles are inserted by `init_db`, straight after it calls `db.create_all()` (`app/database/db.py:37-42`).",
+      "label": "false",
+      "kind": "entity",
+      "evidence": "app/database/db.py:37-42",
+      "why": "init_db only creates tables and migrates; roles are inserted by AuthService.ensure_default_roles, called from create_app."
+    },
+    {
+      "id": "founderos-31",
+      "text": "Outside dry-run mode, an `out_of_office` classification makes `_mark_lead_replied` set a not-yet-replied lead to `replied` with a priority score of 60 (`scripts/check_replies.py:265-272`).",
+      "label": "true",
+      "kind": "behaviour",
+      "evidence": "scripts/check_replies.py:265-272",
+      "why": "CLASSIFICATION_SCORES maps out_of_office to PriorityScore.REPLIED (60) and the status update applies to every label."
+    },
+    {
+      "id": "founderos-32",
+      "text": "`setup_logger` attaches a rotating file handler that rolls over at 10 MB per file and keeps seven backups (`app/logging_system/logger.py:40-45`).",
+      "label": "true",
+      "kind": "default",
+      "evidence": "app/logging_system/logger.py:40-45",
+      "why": "RotatingFileHandler is created with maxBytes=10*1024*1024 and backupCount=7."
+    },
+    {
+      "id": "founderos-33",
+      "text": "`_migrate_existing_db` checks the `leads` table for ten columns and adds whichever of them are missing (`app/database/db.py:69-156`).",
+      "label": "true",
+      "kind": "count",
+      "evidence": "app/database/db.py:69-156",
+      "why": "It checks priority_score, campaign_name, opened, opened_at, industry, company_size, linkedin_url, website, workspace_id and follow_up_count."
+    },
+    {
+      "id": "founderos-34",
+      "text": "`classify_by_keywords` checks the `positive` category before `negative`, so a reply matching only those two categories is labelled `interested` (`app/automation/keyword_classifier.py:82-88`).",
+      "label": "false",
+      "kind": "order",
+      "evidence": "app/automation/keyword_classifier.py:82-88",
+      "why": "_PRIORITY_ORDER lists negative before positive, so such a reply is labelled not_interested."
+    },
+    {
+      "id": "founderos-35",
+      "text": "The `require_workspace` decorator is defined in `app/workspace/service.py`, but none of the application's routes are decorated with it.",
+      "label": "true",
+      "kind": "caller",
+      "evidence": "app/workspace/service.py:151-177",
+      "why": "A search of the repo finds the decorator only at its definition and in docstrings."
+    },
+    {
+      "id": "founderos-36",
+      "text": "`BounceService.is_suppressed` returns True for an address with any recorded bounce, whether its type is hard, soft or invalid (`app/bounce/service.py:116-136`).",
+      "label": "false",
+      "kind": "condition",
+      "evidence": "app/bounce/service.py:116-136",
+      "why": "The query filters bounce_type to 'hard' and 'invalid', so soft bounces do not suppress."
+    },
+    {
+      "id": "founderos-37",
+      "text": "When no role is supplied, `AuthService.register` creates the new user with the `viewer` role (`app/auth/service.py:113-114`).",
+      "label": "false",
+      "kind": "default",
+      "evidence": "app/auth/service.py:113-114",
+      "why": "The role_name parameter defaults to 'salesrep'."
+    },
+    {
+      "id": "founderos-38",
+      "text": "The low open rate warning in `_build_alerts` is added only when the open rate is under 15% and the send volume is above 50 (`app/deliverability/service.py:275-279`).",
+      "label": "true",
+      "kind": "condition",
+      "evidence": "app/deliverability/service.py:275-279",
+      "why": "The condition is open_rate < OPEN_RATE_WARNING (15.0) and send_volume > 50."
+    },
+    {
+      "id": "founderos-39",
+      "text": "In `_deliver`, a webhook endpoint that answers with a 4xx status is marked `failed` right away, while 5xx responses go through the retry loop (`app/webhooks/webhooks.py:109-173`).",
+      "label": "false",
+      "kind": "behaviour",
+      "evidence": "app/webhooks/webhooks.py:109-173",
+      "why": "HTTPError handling does not distinguish codes; 4xx and 5xx both fall through to the same retry logic."
+    },
+    {
+      "id": "founderos-40",
+      "text": "When a reply is detected, `run_reply_check` classifies it and updates the lead, but it never hands the message to `InboxService.process_inbound_reply` (`scripts/check_replies.py:398-410`).",
+      "label": "true",
+      "kind": "comment",
+      "evidence": "scripts/check_replies.py:398-410",
+      "why": "The loop calls only classify_reply and _mark_lead_replied; process_inbound_reply has no caller despite its docstring."
+    }
+  ]
+}

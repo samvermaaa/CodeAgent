@@ -1,6 +1,6 @@
 import pytest
 
-from codeagent.tools import Toolbox
+from codeagent.tools import Toolbox, coverage
 
 
 @pytest.fixture
@@ -58,3 +58,15 @@ def test_unknown_arguments_are_dropped_and_missing_ones_named(tb):
     r = tb.call("read_file", {"path": "src/auth.py", "start_line": 10, "end_line": 12, "max_lines": 50})
     assert "error" not in r and r["start_line"] == 10
     assert tb.call("read_file", {"start_line": 1}) == {"error": "read_file needs path"}
+
+
+def test_only_lines_that_were_shown_count_as_evidence(tb):
+    tb.call("find_symbol", {"name": "SessionStore"})
+    assert coverage((15, 30), tb.evidence["src/auth.py"], tb.index.read("src/auth.py").split("\n")) < 1
+    tb.call("read_file", {"path": "src/auth.py", "start": 15, "end": 30})
+    assert coverage((15, 30), tb.evidence["src/auth.py"], tb.index.read("src/auth.py").split("\n")) == 1
+
+
+def test_slow_regexes_are_refused_or_searched_as_text(tb):
+    out = tb.call("grep", {"pattern": "(a+)+$"})
+    assert out.get("note") or out.get("error")

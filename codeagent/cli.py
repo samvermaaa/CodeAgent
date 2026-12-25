@@ -1,4 +1,4 @@
-"""`codeagent` command line: index, ask, chat, search, assess, repos, serve, mcp."""
+"""`codeagent` command line: index, ask, chat, verify, search, assess, repos, serve, mcp."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn
 from rich.table import Table
+from rich.text import Text
 
 from codeagent import __version__
 from codeagent.config import Settings, get_settings
@@ -31,6 +32,17 @@ def _settings(embedder: str | None = None, provider: str | None = None, model: s
     if provider or model:
         s = replace(s, llm_provider=provider or s.llm_provider, llm_model=model or "")
     return s
+
+
+def _llm(settings: Settings):
+    """The configured model, or a clear message about what is missing."""
+    from codeagent.llm import create_llm
+
+    try:
+        return create_llm(settings)
+    except (ValueError, ImportError) as exc:
+        err.print(f"[red]Error:[/red] {exc}. See .env.example.")
+        raise typer.Exit(2) from exc
 
 
 def _load(repo: str, settings: Settings, refresh: bool = False):
@@ -67,13 +79,35 @@ def index(source: str = typer.Argument(..., help="Local path, git URL, or owner/
 
 
 def _render_event(ev: dict) -> None:
+    if ev["type"] == "claims":
+        console.print(f"[cyan]→ verify[/cyan]([dim]{len(ev['claims'])} statements against the code[/dim])")
     if ev["type"] == "thought":
-        console.print(f"[dim italic]{ev['text'][:300]}[/dim italic]")
+        console.print(Text(ev["text"][:300], style="dim italic"))
     elif ev["type"] == "tool_call":
         args = ", ".join(f"{k}={json.dumps(v)}" for k, v in ev["args"].items())
-        console.print(f"[cyan]→ {ev['name']}[/cyan]([dim]{args[:140]}[/dim])")
+        console.print(f"[cyan]→ {ev['name']}[/cyan]", Text(f"({args[:140]})", style="dim"), sep="")
     elif ev["type"] == "tool_result":
-        console.print(f"  [{'green' if ev['ok'] else 'red'}]✓ {ev['summary']}[/]")
+        console.print(Text(f"  {'✓' if ev['ok'] else '✗'} {ev['summary']}", style="green" if ev["ok"] else "red"))
+
+
+STYLES = {"supported": "green", "contradicted": "red", "miscited": "yellow", "unproven": "cyan", "unchecked": "dim"}
+
+
+def _render_claims(claims: list[dict]) -> None:
+    """Everything that is not simply supported, worst first."""
+    order = list(STYLES)
+    for c in sorted((c for c in claims if c["verdict"] != "supported"), key=lambda c: (order.index(c["verdict"]), c["line"])):
+        style = STYLES[c["verdict"]]
+        console.print(f"[{style}]● {c['verdict']}[/] ", Text(" ".join(c["text"].split())[:240]), sep="")
+        detail = c["correction"] or c["reason"]
+        if detail:
+            console.print(Text("    " + " ".join(detail.split())[:400], style="dim"))
+        if c["evidence"]:
+            console.print(Text(f"    {c['evidence']['path']}:{c['evidence']['start']}-{c['evidence']['end']}", style="dim"))
+
+
+def _tally(counts: dict[str, int]) -> str:
+    return " · ".join(f"[{STYLES[v]}]{n} {v}[/]" for v, n in counts.items() if n) or "no checkable statements"
 
 
 def _render_answer(done: dict) -> None:
@@ -85,6 +119,10 @@ def _render_answer(done: dict) -> None:
         bad = [c for c in cites if not c["valid"]]
         console.print(f"\n[dim]{len(cites)} citations · {grounded} grounded in retrieved code"
                       + (f" · [red]{len(bad)} invalid[/red]" if bad else "") + "[/dim]")
+    if done.get("check"):
+        console.print("Checked against the code: " + _tally(done["check"]["counts"])
+                      + (" [dim](the draft was corrected)[/dim]" if done["repaired"] else ""))
+        _render_claims([c for c in done["check"]["claims"] if c["verdict"] != "unchecked"])
     u = done["usage"] or {}
     console.print(f"[dim]{done['model']} · {done['steps']} tool rounds · {done['llm_calls']} LLM calls · "
                   f"{u.get('input_tokens', 0):,} in / {u.get('output_tokens', 0):,} out tokens · "
@@ -96,15 +134,15 @@ def ask(question: str = typer.Argument(...), repo: str = RepoOpt,
         as_json: bool = typer.Option(False, "--json", help="Print the full result as JSON."),
         max_steps: int | None = typer.Option(None, help="Tool-round budget."),
         provider: str | None = typer.Option(None, help="gemini | openai | anthropic"),
-        model: str | None = typer.Option(None)) -> None:
-    """Ask one question; streams the agent's tool calls, then the cited answer."""
+        model: str | None = typer.Option(None),
+        verify: bool = typer.Option(True, help="Check every statement in the answer against the code.")) -> None:
+    """Ask one question; streams the agent's tool calls, then the cited and checked answer."""
     from codeagent.agent import stream_agent
-    from codeagent.llm import create_llm
 
     s = _settings(provider=provider, model=model)
     idx = _load(repo, s)
     done = {}
-    for ev in stream_agent(question, idx, create_llm(s), max_steps or s.max_steps, top_k=s.top_k):
+    for ev in stream_agent(question, idx, _llm(s), max_steps or s.max_steps, top_k=s.top_k, verify=verify):
         if ev["type"] == "done":
             done = ev
         elif not as_json:
@@ -119,11 +157,10 @@ def ask(question: str = typer.Argument(...), repo: str = RepoOpt,
 def chat(repo: str = RepoOpt, provider: str | None = typer.Option(None), model: str | None = typer.Option(None)) -> None:
     """Interactive session with follow-up questions."""
     from codeagent.agent import stream_agent
-    from codeagent.llm import create_llm
 
     s = _settings(provider=provider, model=model)
+    llm = _llm(s)
     idx = _load(repo, s)
-    llm = create_llm(s)
     history: list[dict[str, str]] = []
     console.print(f"[bold]{idx.source.name}[/bold] ready. Ask anything; Ctrl+C or 'exit' to quit.")
     while True:
@@ -141,6 +178,61 @@ def chat(repo: str = RepoOpt, provider: str | None = typer.Option(None), model: 
                 history += [{"role": "user", "content": q}, {"role": "assistant", "content": ev["answer"]}]
             else:
                 _render_event(ev)
+
+
+@app.command()
+def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files to check; - or nothing reads stdin."),
+           repo: str = RepoOpt,
+           fmt: str = typer.Option("text", "--format", "-f", help="text | md | json | sarif"),
+           out: Path | None = typer.Option(None, "--out", "-o", help="Write the report to a file instead of stdout."),
+           fail_on: str = typer.Option("", help="Exit with code 1 on any of these, e.g. 'contradicted,miscited'."),
+           static: bool = typer.Option(False, "--static", help="No model: only check that cited files and lines exist."),
+           provider: str | None = typer.Option(None, help="gemini | openai | anthropic"),
+           model: str | None = typer.Option(None)) -> None:
+    """Check what an AI answer, README or PR text says about a repo against its code."""
+    from codeagent import verify as V
+
+    wanted = {v.strip() for v in fail_on.split(",") if v.strip()}
+    if fmt not in ("text", "md", "json", "sarif") or not wanted <= set(V.VERDICTS):
+        err.print("[red]Error:[/red] --format is text, md, json or sarif; --fail-on takes " + ", ".join(V.VERDICTS))
+        raise typer.Exit(2)
+    texts: dict[str, str] = {}
+    for f in files or [Path("-")]:
+        try:
+            texts[str(f)] = sys.stdin.read() if str(f) == "-" else f.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError as exc:
+            err.print(f"[red]Error:[/red] cannot read {f}: {exc.strerror}")
+            raise typer.Exit(2) from exc
+    s = _settings(provider=provider, model=model)
+    llm = None if static else _llm(s)
+    idx = _load(repo, s)
+    reports = {}
+    for name, text in texts.items():
+        if name != "-":
+            err.print(f"[dim]Checking {name}[/dim]")
+        reports[name] = V.verify_text(text, idx, llm)
+    if fmt == "text" and out is None:
+        for name, rep in reports.items():
+            if len(reports) > 1:
+                console.print(f"\n[bold]{name}[/bold]")
+            console.print(_tally(rep.counts))
+            _render_claims([c.to_dict() for c in rep.claims])
+    else:
+        body = {"json": lambda: json.dumps({n: r.to_dict() for n, r in reports.items()}, indent=2, ensure_ascii=False),
+                "sarif": lambda: json.dumps(V.to_sarif(reports, __version__), indent=2, ensure_ascii=False),
+                }.get(fmt, lambda: "\n".join(V.to_markdown(r, f"Claim check: {n}" if n != "-" else "Claim check")
+                                             for n, r in reports.items()))()
+        if out:
+            out.write_text(body + "\n", encoding="utf-8")
+            err.print(f"[green]Wrote {out}[/green]")
+        else:
+            sys.stdout.write(body + "\n")
+    claims = [c for r in reports.values() for c in r.claims]
+    if any(c.verdict in wanted for c in claims):
+        raise typer.Exit(1)
+    if llm is not None and claims and all(c.verdict == "unchecked" for c in claims):
+        err.print(f"[red]Error:[/red] nothing could be checked: {claims[0].reason}")  # never a silent green
+        raise typer.Exit(2)
 
 
 @app.command()
@@ -169,9 +261,7 @@ def assess(repo: str = RepoOpt,
     idx = _load(repo, s)
     llm = None
     if summary:
-        from codeagent.llm import create_llm
-
-        llm = create_llm(s)
+        llm = _llm(s)
     report = A.assess(idx, llm)
     text = {"md": lambda: A.to_markdown(report), "json": lambda: json.dumps(report, indent=2),
             "sarif": lambda: json.dumps(A.to_sarif(report), indent=2)}[fmt]()

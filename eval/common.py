@@ -14,6 +14,8 @@ RESULTS_DIR = EVAL_DIR / "results"
 def load_datasets(names: list[str] | None = None) -> list[dict]:
     out = []
     for p in sorted((EVAL_DIR / "datasets").glob("*.json")):
+        if p.stem.startswith("claims-"):  # statements for eval.claims, not questions
+            continue
         if names and p.stem not in names:
             continue
         ds = json.loads(p.read_text(encoding="utf-8"))
