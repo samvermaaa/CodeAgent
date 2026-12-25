@@ -85,12 +85,53 @@ SCHEMAS: list[dict[str, Any]] = [
         "parameters": {"type": "object", "properties": {}},
     },
 ]
-RISKY_REGEX = re.compile(r"\([^()]*[+*][^()]*\)[+*{]")
 TOOL_NAMES = frozenset(s["name"] for s in SCHEMAS)
 
 
 class ToolError(ValueError):
     pass
+
+
+def _is_risky(pattern: str) -> bool:
+    """Can this regex take exponential time? A repeat around another repeat or an alternation, or many open repeats."""
+    try:
+        from re import _parser as sre  # Python 3.11+
+    except ImportError:
+        import sre_parse as sre
+    open_repeats = 0
+
+    def walk(items, inside: bool) -> bool:
+        nonlocal open_repeats
+        for op, arg in items:
+            name = str(op)
+            if name in ("MAX_REPEAT", "MIN_REPEAT", "POSSESSIVE_REPEAT"):
+                lo, hi, sub = arg
+                varies = hi > 8 and hi != lo
+                open_repeats += varies
+                if (inside and hi != lo) or walk(sub, inside or varies):
+                    return True
+            elif name == "BRANCH":
+                if inside or any(walk(branch, inside) for branch in arg[1]):
+                    return True
+            elif name == "SUBPATTERN":
+                if walk(arg[-1], inside):
+                    return True
+            elif name in ("ASSERT", "ASSERT_NOT"):
+                if walk(arg[1], inside):
+                    return True
+            elif name == "ATOMIC_GROUP" and walk(arg, inside):
+                return True
+            elif name.startswith("GROUPREF") and inside:
+                return True
+        return False
+
+    return walk(sre.parse(pattern), False) or open_repeats > 3
+
+
+def _glob(pattern: str) -> re.Pattern:
+    """`src/**/*.ts` also matches `src/a.ts`; `*.py` matches in any folder."""
+    pattern = normalise_path(pattern)
+    return re.compile(fnmatch.translate(pattern) + "|" + fnmatch.translate(pattern.replace("**/", "")))
 
 
 def coverage(cited: tuple[int, int], shown: list[tuple[int, int]], lines: list[str]) -> float:
@@ -121,6 +162,8 @@ class Toolbox:
     # ------------------------------------------------------------------ dispatch
     def call(self, name: str, args: dict[str, Any] | None) -> dict[str, Any]:
         """Run a tool; never raises: errors come back as {'error': ...} for the model to read."""
+        if args is not None and not isinstance(args, dict):
+            return {"error": "Arguments must be a JSON object"}
         args = args or {}
         if name not in TOOL_NAMES:
             return {"error": f"Unknown tool {name!r}. Available: {sorted(TOOL_NAMES)}"}
@@ -136,7 +179,7 @@ class Toolbox:
             return fn(**args)
         except ToolError as exc:
             return {"error": str(exc)}
-        except (TypeError, ValueError) as exc:
+        except Exception as exc:  # noqa: BLE001 - whatever a model passes must not end the run
             return {"error": f"Bad arguments for {name}: {exc}"}
 
     # ------------------------------------------------------------------ helpers
@@ -178,7 +221,7 @@ class Toolbox:
     # ------------------------------------------------------------------ tools
     def _t_search_code(self, query: str, k: int = 8, path_prefix: str | None = None) -> dict:
         k = max(1, min(int(k), 15))
-        hits = self.index.search(str(query)[:500], k=k, path_prefix=path_prefix)
+        hits = self.index.search(str(query)[:500], k=k, path_prefix=normalise_path(path_prefix) if path_prefix else None)
         results, budget = [], MAX_RESULT_CHARS
         for h in hits:
             c = h.chunk
@@ -197,20 +240,21 @@ class Toolbox:
         flags = re.IGNORECASE if ignore_case else 0
         try:
             rx = re.compile(pattern, flags)
-            if RISKY_REGEX.search(pattern):  # nested quantifiers can take exponential time
-                raise ToolError("Pattern has nested quantifiers like (a+)+; simplify it")
+            if _is_risky(pattern):
+                raise ToolError("Pattern has nested or too many repeats, like (a+)+ or (a|b)*; simplify it")
         except re.error:
             rx = re.compile(re.escape(pattern), flags)
         matches, files_hit, budget = [], set(), MAX_RESULT_CHARS
+        glob = _glob(path_glob) if path_glob else None
         for path in self.index.files:
-            if path_glob and not (fnmatch.fnmatch(path, path_glob) or fnmatch.fnmatch(path.rsplit("/", 1)[-1], path_glob)):
+            if glob and not (glob.match(path) or glob.match(path.rsplit("/", 1)[-1])):
                 continue
             try:
                 lines = self._lines(path)
             except ToolError:
                 continue
             for i, line in enumerate(lines, 1):
-                if len(line) < 2000 and rx.search(line):
+                if rx.search(line, 0, MAX_LINE):
                     text = line.strip()[:200]
                     budget -= len(path) + len(text) + 40
                     if len(matches) >= MAX_GREP_RESULTS or budget < 0:
@@ -234,7 +278,8 @@ class Toolbox:
         return out
 
     def _t_list_dir(self, path: str = ".", depth: int = 2) -> dict:
-        prefix = "" if path.strip("./") == "" else path.strip("/").rstrip("/") + "/"
+        path = normalise_path(path).rstrip("/")
+        prefix = "" if path in ("", ".") else path + "/"
         depth = max(1, min(int(depth), 4))
         entries: dict[str, int] = {}
         for f in self.index.files:

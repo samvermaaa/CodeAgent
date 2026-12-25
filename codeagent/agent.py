@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import operator
+import re
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +23,7 @@ from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from codeagent.claims import parse_citations
+from codeagent.claims import extract_claims, parse_citations
 from codeagent.index import RepoIndex
 from codeagent.llm.base import LLMClient, LLMError, Usage
 from codeagent.profile import build_profile, profile_text
@@ -198,14 +199,18 @@ def stream_agent(question: str, index: RepoIndex, llm: LLMClient, max_steps: int
         wrong = [c for c in check["claims"] if c["verdict"] in ("contradicted", "miscited")]
         fixed = _repair(answer, wrong, index, verifier, toolbox) if wrong and not verifier._late() else None
         if fixed:
-            answer, repaired = fixed, True
-            citations = verify_citations(answer, index, toolbox.evidence)
-            yield {"type": "answer", "text": answer, "citations": citations, "repaired": True}
-            for ev in verifier.stream(answer):
+            yield {"type": "status", "text": "Correcting the statements the code contradicts…"}
+            events, again = [], None
+            for ev in verifier.stream(fixed):
                 if ev["type"] == "report":
-                    check = ev["report"]
+                    again = ev["report"]
                 else:
-                    yield ev
+                    events.append(ev)
+            if _bad(again) < _bad(check) and again["counts"]["unchecked"] <= check["counts"]["unchecked"]:
+                answer, repaired, check = fixed, True, again
+                citations = verify_citations(answer, index, toolbox.evidence)
+                yield {"type": "answer", "text": answer, "citations": citations, "repaired": True}
+                yield from events
         check["usage"] = {"input_tokens": verifier.usage.input_tokens, "output_tokens": verifier.usage.output_tokens}
         check["llm_calls"] = extra_calls = verifier.calls
         usage = {k: usage[k] + check["usage"][k] for k in usage}
@@ -213,6 +218,10 @@ def stream_agent(question: str, index: RepoIndex, llm: LLMClient, max_steps: int
            "usage": usage, "check": check, "repaired": repaired, "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
            "answer": answer, "citations": citations, "tool_calls": tool_calls,
            "model": f"{llm.provider}:{llm.model}"}
+
+
+def _bad(report: dict[str, Any]) -> int:
+    return report["counts"]["contradicted"] + report["counts"]["miscited"]
 
 
 def _repair(answer: str, wrong: list[dict], index: RepoIndex, verifier: Verifier, toolbox: Toolbox) -> str | None:
@@ -232,9 +241,18 @@ def _repair(answer: str, wrong: list[dict], index: RepoIndex, verifier: Verifier
         text = (verifier._chat([{"role": "system", "content": REPAIR}, {"role": "user", "content": prompt}]).content or "").strip()
     except LLMError:
         return None
-    text = text.removeprefix("<answer>").removesuffix("</answer>").strip()
-    # a rewrite that lost most of the answer is worse than the draft with its verdicts attached
-    return text if len(text) >= 0.5 * len(answer) and text != answer.strip() else None
+    inner = re.search(r"<answer>(.*)</answer>", text, re.DOTALL)
+    text = (inner.group(1) if inner else text.removeprefix("<answer>").removesuffix("</answer>")).strip()
+    fenced = re.fullmatch(r"(`{3,})(?:markdown|md)?[ \t]*\n(.*)\n\1", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(2).strip()
+    # only the flagged statements may change: a refusal, a summary or a rewrite is worse than the marked draft
+    flagged = {c["text"] for c in wrong}
+    keep = [c.text for c in extract_claims(answer) if c.text not in flagged]
+    now = {c.text for c in extract_claims(text)}
+    if not now or text == answer.strip() or sum(k in now for k in keep) < 0.7 * len(keep):
+        return None
+    return text
 
 
 def ask(question: str, index: RepoIndex, llm: LLMClient, max_steps: int = 8,

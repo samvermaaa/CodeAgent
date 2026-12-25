@@ -168,6 +168,9 @@ form.addEventListener("submit", async (e) => {
         } else if (ev.type === "verdict") {
           claims.set(ev.claim.id, ev.claim);
           paint();
+        } else if (ev.type === "dropped") {
+          claims.delete(ev.id);
+          paint();
         } else if (ev.type === "report") {
           const r = ev.report;
           claims.clear();

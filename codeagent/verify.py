@@ -31,7 +31,7 @@ from codeagent.claims import Citation, Claim, extract_claims
 from codeagent.index import RepoIndex, tokenize
 from codeagent.llm.base import LLMClient, LLMError, Usage
 from codeagent.profile import is_test_path
-from codeagent.refs import occurrences
+from codeagent.refs import code_text, occurrences
 from codeagent.tools import SCHEMAS, Toolbox, coverage, normalise_path
 
 VERDICTS = ("supported", "contradicted", "miscited", "unproven", "unchecked")
@@ -129,9 +129,14 @@ class Report:
 # ------------------------------------------------------------------------------------------ citations
 def resolve_path(path: str, index: RepoIndex) -> str | None:
     """The indexed file a citation means: exact, or a unique suffix (`auth/service.py`)."""
-    path = normalise_path(path)
+    absolute = bool(re.match(r"[A-Za-z]:|/", path))
+    path = normalise_path(re.sub(r"^[A-Za-z]:", "", path))
     if path in index.files:
         return path
+    while absolute and "/" in path:  # /home/me/project/src/a.py
+        path = path.split("/", 1)[1]
+        if path in index.files:
+            return path
     matches = [p for p in index.files if p.endswith("/" + path)]
     return matches[0] if len(matches) == 1 else None
 
@@ -178,6 +183,10 @@ def mentioned_names(claim: Claim) -> list[str]:
     return out[:6]
 
 
+_ABOUT_USE = re.compile(r"\b(call|invo|us(e|ed|es|ing)\b|run|trigger|schedul|regist|referenc|import|defin|declar|locat|live|unused|"
+                        r"dead|execut|start|fire|delegat|depend|every|exist|contain|has\b|have\b)", re.IGNORECASE)
+
+
 def _sets(name: str, line: str) -> bool:
     """Does this line give `name` a value? `x = 1`, `const x: T = 1`, `c.x = 1`, `x := 1`, `x: 1,`"""
     return bool(re.search(rf"(?<![\w$]){re.escape(name)}\s*(?::=|=(?![=>])|:(?!:)[^=()]*=(?![=>])|:\s*[\w\"'\[{{-])", line)
@@ -190,6 +199,7 @@ class Pack:
     def __init__(self, claim: Claim, index: RepoIndex) -> None:
         self.claim, self.index = claim, index
         self.facts: list[str] = []
+        self.kinds: list[str] = []  # what a fact can prove: "absent", "use" or "value"
         self.snippets: list[tuple[str, int, int, str]] = []
         self.budget = PACK_CHARS
         self.cites = [check_citation(c, index) for c in claim.citations]
@@ -200,7 +210,7 @@ class Pack:
                 self._add(c["path"], c["start"] - pad, c["end"] + pad)
         for c in self.cites:
             if not c["valid"]:
-                self.facts.append(f"The cited lines {c['path']}:{c['start']}-{c['end']} do not exist in the repository.")
+                self._fact("absent", f"The cited lines {c['path']}:{c['start']}-{c['end']} do not exist in the repository.")
         self._names()
         if self.budget > 2_000 and (not self.snippets or not self.cites):
             for h in index.search(claim.text[:400], k=4):
@@ -220,15 +230,28 @@ class Pack:
         for name in sorted((n for n in score if score[n] > 0), key=lambda n: (-score[n], n))[:3]:
             rows = [o for o in occurrences(self.index, name) if _sets(name, o.text) and not is_test_path(o.path)][:4]
             if rows:
-                self.facts.append(f"`{name}` (in the code below) is set at " + "; ".join(f"{o.path}:{o.line}: {o.text[:90]}" for o in rows))
+                self._fact("value", f"`{name}` (in the code below) is set at " + "; ".join(f"{o.path}:{o.line}: {o.text[:90]}" for o in rows))
                 for o in rows[:2]:
                     self._add(o.path, o.line - 2, o.line + 2)
+
+    def _fact(self, kind: str, text: str) -> None:
+        self.kinds.append(kind)
+        self.facts.append(text)
+
+    def proves(self, n: int, verdict: str) -> bool:
+        """May fact number n settle this claim? Where something is called says nothing about what it returns."""
+        if not 1 <= n <= len(self.facts):
+            return False
+        kind = self.kinds[n - 1]
+        if kind == "absent":
+            return verdict == "contradicted" and "do not exist" not in self.facts[n - 1]
+        return kind == "value" or bool(_ABOUT_USE.search(self.claim.text))
 
     def _names(self) -> None:
         for name in mentioned_names(self.claim):
             occ = occurrences(self.index, name)
             if not occ:
-                self.facts.append(f"`{name}` does not appear anywhere in the indexed files.")
+                self._fact("absent", f"`{name}` does not appear anywhere in the indexed files.")
                 continue
             short = re.split(r"\.|::", name)[-1].lstrip("#")
             syms = [s for s in self.index.symbols if s.name == short]
@@ -239,15 +262,16 @@ class Pack:
             said = [o for o in occ if o.kind == "comment"]
             quoted = [o for o in occ if o.kind == "string"]
             if syms:
-                where = ", ".join(f"{s.path}:{s.start}-{s.end}" for s in syms[:4])
-                fact = f"`{name}` is defined at {where}" + (f" and {len(syms) - 4} more places" if len(syms) > 4 else "") + "."
+                where = ", ".join(f"{s.path}:{s.start}-{s.end}" + (f" (as {s.qualname})" if s.qualname != name else "") for s in syms[:4])
+                fact = f"`{short}` is defined at {where}" + (f" and {len(syms) - 4} more places" if len(syms) > 4 else "") + "."
                 shown = [o for o in calls or used][:8]
                 if shown:
                     places = "; ".join(f"{o.path}:{o.line} in {o.within or 'module level'}: {o.text[:80]}" for o in shown)
                     fact += f" {len(calls)} call(s), {len(used) - len(calls)} other reference(s) in code: {places}"
                 else:
                     fact += " There is no call or reference to it in code anywhere in the repository"
-                    decorated = any((self._line(s.path, s.start) or "").lstrip().startswith("@") for s in syms)
+                    decorated = any((self._line(s.path, n) or "").lstrip().startswith(("@", "#["))
+                                    for s in syms for n in (s.start - 1, s.start))
                     if quoted:  # could still be looked up by name at run time
                         fact += f", but strings mention it, e.g. {quoted[0].path}:{quoted[0].line}: {quoted[0].text[:90]}"
                     if decorated:
@@ -255,22 +279,22 @@ class Pack:
                     elif said:
                         fact += f"; comments or docstrings mention it ({said[0].path}:{said[0].line}), which proves nothing"
                     fact += "."
-                self.facts.append(fact)
+                self._fact("use", fact)
                 for s in sorted(syms, key=lambda s: is_test_path(s.path))[:2]:
                     self._add(s.path, s.start, min(s.end, s.start + 59))
             elif used:
                 assigned = [o for o in used if _sets(short, o.text)]
                 rows = "; ".join(f"{o.path}:{o.line}: {o.text[:90]}" for o in (assigned or used)[:5])
-                self.facts.append(f"`{name}` {'is assigned' if assigned else 'is used'} at {rows}")
+                self._fact("value" if assigned else "use", f"`{name}` {'is assigned' if assigned else 'is used'} at {rows}")
                 if not self.snippets and used:
                     self._add(used[0].path, used[0].line - 8, used[0].line + 12)
             elif quoted:
                 rows = "; ".join(f"{o.path}:{o.line}: {o.text[:90]}" for o in quoted[:5])
-                self.facts.append(f"`{name}` appears as text inside strings at {rows}")
+                self._fact("value", f"`{name}` appears as text inside strings at {rows}")
                 if len(self.snippets) < 2:
                     self._add(quoted[0].path, quoted[0].line - 8, quoted[0].line + 12)
             else:
-                self.facts.append(f"`{name}` appears only in imports or comments, first at {occ[0].path}:{occ[0].line}.")
+                self._fact("use", f"`{name}` appears only in imports or comments, first at {occ[0].path}:{occ[0].line}.")
 
     def _line(self, path: str, n: int) -> str | None:
         lines = split_lines(self.index.read(path) or "")
@@ -296,7 +320,7 @@ class Pack:
         c = self.claim
         parts = [f'<claim id="{c.id}">', f"Statement: {CLAIM_MARK.sub(' ', c.text)}"]
         if c.context:
-            parts.append(f"Appears under: {c.context[:300]}")
+            parts.append(f"Appears under: {CLAIM_MARK.sub(' ', c.context[:300])}")
         parts.append("Cites: " + (", ".join(map(str, c.citations)) or "nothing"))
         parts += ["FACTS:"] + [f"F{i}. {f}" for i, f in enumerate(self.facts, 1)] if self.facts else []
         for path, s, e, text in self.snippets:
@@ -322,7 +346,7 @@ def parse_json_array(text: str | None) -> list[dict]:
                 i += 1
             try:
                 obj, i = dec.raw_decode(text, i)
-            except ValueError:
+            except (ValueError, RecursionError):
                 break
             if isinstance(obj, dict):
                 found.append(obj)
@@ -335,47 +359,75 @@ def _squash(s: str) -> str:
     return re.sub(r"\s+", "", re.sub(r"(?m)^\s*\d+\|\s?", "", s))
 
 
-_PROSE = re.compile(r"^\s*(#|//|/\*|\*|\"\"\"|'''|<!--|--\s)")
+_PROSE = re.compile(r"^\s*(#|//|/\*|\*|\"\"\"|\'\'\'|<!--|--\s|;)")
+_DOCS = ("md", "mdx", "rst", "txt", "adoc")
+_CODE_WORDS = _KEYWORDS | frozenset("import from package include require pass break continue try catch except finally with not and or in is do "
+                                    "func struct impl enum interface type public private static final match switch case end then "
+                                    "default data value name result response request user args".split())
 
 
-def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str]) -> tuple[str, int, int] | None:
+def _code_only(index: RepoIndex, path: str, text: str) -> str:
+    """The text with everything that is not code blanked out, same length."""
+    if language_for(path) in _DOCS:
+        return re.sub(r"[^\n]", " ", text)
+    code = code_text(index, path)
+    if code is None or len(code) != len(text):  # not parsed: judge line by line
+        code = "\n".join(" " * len(x) if _PROSE.match(x) else x for x in text.split("\n"))
+    return code
+
+
+@dataclass
+class Quote:
+    path: str
+    start: int
+    end: int
+    proof: bool  # enough of it is code to settle something
+    prose: bool  # none of it is code
+
+
+def find_quote(quote: str, at: str, index: RepoIndex, hint: list[str]) -> Quote | None:
     """Locate a quoted piece of code: in the named file first, then in the files the judge was shown."""
     parts = [p for p in (_squash(x) for x in re.split(r"\s*(?:\.\.\.|…)\s*", quote.strip().strip("`"))) if len(p) >= 4]
     if not parts:
         return None
-    m = re.match(r"\s*`?([^\s:`]+)(?::L?(\d+))?", at or "")
+    m = re.match(r"\s*`?((?:[A-Za-z]:)?[^\s:`]+)(?::L?(\d{1,7}))?", at or "")
     named = resolve_path(m.group(1), index) if m else None
     near = int(m.group(2)) if m and m.group(2) else 0
+    best: Quote | None = None
     for path in dict.fromkeys([p for p in [named, *hint] if p]):
-        lines = split_lines(index.read(path) or "")
-        flat, owner = [], []
-        for i, line in enumerate(lines, 1):
-            t = _squash(line)
-            flat.append(t)
-            owner += [i] * len(t)
-        joined = "".join(flat)
-        spots, pos = [], joined.find(parts[0])
-        while pos >= 0 and len(spots) < 200:
-            spots.append(pos)
+        text = index.read(path) or ""
+        code = _code_only(index, path, text)
+        where = [i for i, ch in enumerate(text) if not ch.isspace()]
+        joined = "".join(text[i] for i in where)
+        starts, pos = [], joined.find(parts[0])
+        while pos >= 0 and len(starts) < 200:
+            starts.append(pos)
             pos = joined.find(parts[0], pos + 1)
-        if not spots or any(p not in joined for p in parts):
+        spots = []
+        for first in starts:
+            runs, end = [(first, first + len(parts[0]))], first + len(parts[0])
+            for part in parts[1:]:  # after `...` the code must go on below, not somewhere else in the file
+                nxt = joined.find(part, end)
+                if nxt < 0:
+                    break
+                runs.append((nxt, nxt + len(part)))
+                end = nxt + len(part)
+            else:
+                a, b = text.count("\n", 0, where[first]) + 1, text.count("\n", 0, where[end - 1]) + 1
+                if b - a <= 60:
+                    spots.append((abs(a - near), a, b, runs))
+        if not spots:
             continue
-        best = min(spots, key=lambda p: abs(owner[p] - near))
-        return path, owner[best], owner[best + len(parts[0]) - 1]
-    return None
-
-
-def is_prose(path: str, start: int, end: int, index: RepoIndex) -> bool:
-    """True when the lines are only comment, docstring or documentation text."""
-    if language_for(path) in ("md", "mdx", "rst", "txt", "adoc"):
-        return True
-    lines = split_lines(index.read(path) or "")[start - 1:end]
-    if all(_PROSE.match(x) or not x.strip() for x in lines):
-        return True
-    from codeagent.refs import code_lines
-
-    code = code_lines(index, path)
-    return code is not None and not any(i in code for i in range(start, end + 1))
+        _, a, b, runs = min(spots)
+        real = "".join("".join(code[where[i]] for i in range(*run)).replace(" ", "") for run in runs)
+        words = [w for w in re.findall(r"[A-Za-z_$][\w$]*", " ".join(code[where[s]:where[e - 1] + 1] for s, e in runs))
+                 if w.lower() not in _CODE_WORDS]
+        whole_line = any(real == _squash(x) for x in code.split("\n")[a - 1:b])
+        got = Quote(path, a, b, bool(words) and (len(real) >= 12 or (whole_line and len(real) >= 5)), not real)
+        if got.proof:
+            return got
+        best = best or got
+    return best
 
 
 class Verifier:
@@ -420,6 +472,7 @@ class Verifier:
                     for r in got:
                         if r.verdict == "not_a_claim":
                             results.pop(r.id, None)
+                            yield {"type": "dropped", "id": r.id}
                             continue
                         results[r.id] = r
                         yield {"type": "verdict", "claim": r.to_dict()}
@@ -472,6 +525,8 @@ class Verifier:
 
     def _investigate(self, batch: list[Claim], packs: dict[int, Pack], results: dict) -> list[ClaimResult]:
         """An agent with the read-only tools takes a second look at claims the judge doubted."""
+        if self._late():
+            return [self._one_vote(c, packs[c.id], results[c.id]) for c in batch]
         box = Toolbox(self.index)
         doubts = "\n\n".join(packs[c.id].render() + f"\nFirst reviewer: {results[c.id].verdict}. {results[c.id].reason}"
                              for c in batch)
@@ -502,9 +557,7 @@ class Verifier:
         for c in batch:
             first = results[c.id]
             if c.id not in rows:
-                if first.verdict == "contradicted":  # an accusation needs two votes
-                    first = self._result(c, packs[c.id], "unproven", "Doubted, but the second look did not finish: " + first.reason)
-                out.append(first)
+                out.append(self._one_vote(c, packs[c.id], first))
                 continue
             r = self._settle(c, packs[c.id], rows[c.id], list(box.evidence))
             r.second_look = True
@@ -513,6 +566,11 @@ class Verifier:
 
     def _late(self) -> bool:
         return self.deadline is not None and time.monotonic() > self.deadline
+
+    def _one_vote(self, c: Claim, pack: Pack, first: ClaimResult) -> ClaimResult:
+        if first.verdict != "contradicted":
+            return first
+        return self._result(c, pack, "unproven", "Doubted, but the second look did not finish: " + first.reason)
 
     # -- turning model output into verdicts ---------------------------------------------------------
     def _chat(self, messages, tools=None):
@@ -528,7 +586,7 @@ class Verifier:
         for row in parse_json_array(content):
             try:
                 cid = int(row.get("id"))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
             if cid in ids and row.get("verdict") in ("supported", "contradicted", "unproven", "not_a_claim"):
                 out[cid] = row
@@ -545,21 +603,26 @@ class Verifier:
         quote = str(row.get("quote") or "").strip()
         at = str(row.get("at") or "")
         spot = None
-        fact = re.match(r"(?:FACTS?\s*)?F(\d+)\b", quote) or re.match(r"F(\d+)\b", at)
-        fact_ok = bool(fact and 1 <= int(fact.group(1)) <= len(pack.facts))
-        if fact_ok:
-            quote = pack.facts[int(fact.group(1)) - 1]
+        label = re.fullmatch(r"(?:FACTS?\s*)?F(\d{1,3})[.:]?", quote, re.IGNORECASE)
+        if label:
+            n = int(label.group(1))
+            if verdict in ("supported", "contradicted") and not pack.proves(n, verdict):
+                return self._result(c, pack, "unproven", f"The fact given does not settle this statement. {reason}")
+            quote = pack.facts[n - 1] if 1 <= n <= len(pack.facts) else ""
         elif verdict in ("supported", "contradicted"):
-            spot = find_quote(quote, at, self.index, [*(s[0] for s in pack.snippets), *(seen or [])])
-            if spot is None:
+            found = find_quote(quote, at, self.index, [*(s[0] for s in pack.snippets), *(seen or [])])
+            if found is None:
                 return self._result(c, pack, "unproven", f"The checker's quote is not in the repository. {reason}")
-            if is_prose(*spot, self.index) and language_for(spot[0]) != "md":
-                return self._result(c, pack, "unproven", f"Only a comment or docstring says so. {reason}", quote, spot)
+            spot = (found.path, found.start, found.end)
+            if not found.proof:
+                why = "Only a comment, docstring or document says so." if found.prose else "The code quoted is too little to settle this."
+                return self._result(c, pack, "unproven", f"{why} {reason}", quote, spot)
         broken = [x for x in pack.cites if not x["valid"]]
         if verdict == "supported" and pack.cites:
-            if len(broken) == len(pack.cites):
-                verdict, reason = "miscited", "The cited lines do not exist. " + reason
-            elif row.get("cited_lines_show_it") is False and spot and not self._inside(spot, pack.cites):
+            if broken:
+                lost = ", ".join(f"{x['path']}:{x['start']}-{x['end']}" for x in broken)
+                verdict, reason = "miscited", f"{lost} does not exist. {reason}"
+            elif str(row.get("cited_lines_show_it")).lower() == "false" and spot and not self._inside(spot, pack.cites):
                 verdict = "miscited"
                 reason = f"True, but the cited lines do not show it. {reason}"
         correction = str(row.get("correction") or "").strip()[:400] if verdict == "contradicted" else ""

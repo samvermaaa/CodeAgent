@@ -5,12 +5,16 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-# `path:12`, `path:12-40`, `path:12-14,20`, `path#L12-L40`; not URLs, not host:port
-_RANGE = r"\d+(?:\s?[-–]\s?L?\d+)?"
-CITATION_RE = re.compile(rf"(?<![\w/.:@-])([\w.@\[][\w./@\[\]()+-]*?)(?::|#L)({_RANGE}(?:,\s?{_RANGE})*)(?![\w:])")
+# `path:12`, `path:12-40`, `path:12-14, 20`, `path:L12-L40`, `path#L12-L40`, `path:12:5` (line:column).
+# Only the line part is a regex; the path is read backwards from it, so no input makes this quadratic.
+_RANGE = r"\d{1,7}(?:\s?[-–]\s?L?\d{1,7})?"
+_LINES = re.compile(rf"(?::L?|#L)({_RANGE}(?:,\s?{_RANGE}(?!\d|\s+[a-z]))*)(?::\d{{1,4}})?(?![\w:])")
+_PATH_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./@[]()+-$~")
+_HOST = re.compile(r"^(?:[\w-]+\.)+(?:com|org|net|io|dev|ai|app|co|cloud|local|internal)$|^[\d.]+$|^localhost$", re.IGNORECASE)
+_BARE_FILES = frozenset("Makefile Dockerfile Jenkinsfile Procfile Gemfile Rakefile LICENSE".split())
 _URL = re.compile(r"https?://\S+")
-_FENCE = re.compile(r"^\s*(```+|~~~+)")
-_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
+_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")
+_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _ABBREV = re.compile(r"\b(e\.g|i\.e|etc|vs|cf|approx|no|fig|incl)\.", re.IGNORECASE)
 _SENTENCE = re.compile(r"(?<=[.!?;])[)*_\"']*\s+(?=[A-Z`*_\"'(\[])")
@@ -37,15 +41,51 @@ class Claim:
     context: str = ""  # heading and lead-in, so "It returns 3" can be understood
 
 
+def _find_citations(text: str) -> list[tuple[int, int, str, str]]:
+    """(start, end, path, line ranges) of every citation in the text."""
+    text = _URL.sub(lambda u: " " * len(u.group()), text)
+    out = []
+    for m in _LINES.finditer(text):
+        i = m.start()
+        while i > 0 and m.start() - i < 200 and text[i - 1] in _PATH_CHARS:
+            i -= 1
+        if i > 1 and text[i - 1] == ":" and text[i - 2].isalpha() and (i == 2 or not text[i - 3].isalnum()):
+            i -= 2  # a Windows drive
+        elif i > 0 and (text[i - 1].isalnum() or text[i - 1] == ":"):
+            continue  # the tail of something longer
+        raw = text[i:m.start()]
+        # `[src/a.py`, `(see(src/a.py`, `[a.py](src/a.py`: the path starts after the last bracket left open
+        opened: list[int] = []
+        begin = 0
+        for k, ch in enumerate(raw):
+            if ch in "[(":
+                opened.append(k)
+            elif ch in "])":
+                if opened:
+                    opened.pop()
+                else:
+                    begin = k + 1
+        begin = max(begin, opened[-1] + 1 if opened else 0)
+        path = raw[begin:].lstrip("-+")
+        name = path.rsplit("/", 1)[-1]
+        first = path.split("/", 1)[0]
+        is_file = bool(re.search(r"\.[A-Za-z]\w{0,9}$", name)) or name in _BARE_FILES or ("/" in path and bool(name))
+        if is_file and not _HOST.match(first):
+            out.append((m.start() - len(path), m.end(), path, m.group(1)))
+    return out
+
+
+def strip_citations(text: str, by: str = "") -> str:
+    for start, end, _, _ in reversed(_find_citations(text)):
+        text = text[:start] + by + text[end:]
+    return text
+
+
 def parse_citations(text: str) -> list[Citation]:
     """Citations in order of appearance, without duplicates."""
     out: list[Citation] = []
-    for m in CITATION_RE.finditer(_URL.sub(lambda u: " " * len(u.group()), text)):
-        path = m.group(1)
-        looks_like_file = "/" in path or re.search(r"\.[A-Za-z]\w{0,9}$", path) or path in ("Makefile", "Dockerfile")
-        if not looks_like_file:
-            continue  # `localhost:3000`, `step:2`, `127.0.0.1:80`
-        for part in m.group(2).split(","):
+    for _, _, path, ranges in _find_citations(text):
+        for part in ranges.split(","):
             nums = [int(n) for n in re.findall(r"\d+", part)]
             c = Citation(path, nums[0], nums[-1])
             if c not in out:
@@ -67,7 +107,7 @@ def _sentences(text: str) -> list[str]:
     out = []
     for p in parts:
         p = re.sub(r"`?\x00(\d+)\x00", lambda m: keep[int(m.group(1))], p).strip()
-        bare = CITATION_RE.sub("", p)
+        bare = strip_citations(p)
         if out and not re.search(r"\w{2,}", bare):  # "(`a.py:1-3`)." belongs to the sentence before it
             out[-1] += " " + p
         else:
@@ -75,17 +115,29 @@ def _sentences(text: str) -> list[str]:
     return out
 
 
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
 def _is_claim(text: str) -> bool:
-    bare = re.sub(r"[`*_#|()\[\]]", " ", CITATION_RE.sub(" ", text)).strip()
-    if bare.endswith("?") or len(re.findall(r"[^\W\d_]{2,}", bare)) < 3:
+    cites = parse_citations(text)
+    prose = strip_citations(text, " ")
+    outside = re.sub(r"`[^`]*`", " ", prose)
+    bare = re.sub(r"[`*_#|()\[\]]", " ", prose).strip()
+    if bare.endswith("?"):
         return False
-    return not re.match(r"(let me|i will|i'll|here is|here are|here's|below is|sure|in summary:?$)\b[^.]*[:.]?$",
-                        bare, re.IGNORECASE) or bool(parse_citations(text))
+    words = len(re.findall(r"[^\W\d_]{2,}", bare))
+    # "`login` returns `401`" and "Timeout is 30" are short, and exactly what is worth checking
+    concrete = bool(cites) or "`" in prose or bool(re.search(r"\d", bare))
+    verb = bool(re.search(r"[^\W\d_]{2,}", outside))
+    if not (words >= 3 or (concrete and verb and words >= 1) or len(_CJK.findall(bare)) >= 4):
+        return False
+    return bool(cites) or not re.match(
+        r"(let me|i will|i'll|here is|here are|here's|below is|sure|in summary:?$)\b[^.]*[:.]?$", bare, re.IGNORECASE)
 
 
 def extract_claims(text: str) -> list[Claim]:
     claims: list[Claim] = []
-    lines = text.replace("\r\n", "\n").split("\n")
+    lines = text.replace("\x00", " ").replace("\r\n", "\n").split("\n")
     heading, lead = "", ""
 
     def add(parts: list[tuple[str, int]]) -> None:
@@ -96,7 +148,7 @@ def extract_claims(text: str) -> list[Claim]:
             if not _is_claim(part):
                 cites = parse_citations(part)
                 target = block[-1] if block else (claims[-1] if claims else None)
-                if cites and target is not None and not re.search(r"\w{3,}", CITATION_RE.sub("", part)):
+                if cites and target is not None and not re.search(r"\w{3,}", strip_citations(part)):
                     target.nearby += [c for c in cites if c not in target.citations]
                 continue
             context = " > ".join(x for x in (heading, lead) if x)
@@ -134,7 +186,7 @@ def extract_claims(text: str) -> list[Claim]:
             pass  # comments, badges, images, raw HTML
         elif m := _HEADING.match(line):
             flush()
-            heading, lead = m.group(1), ""
+            heading, lead = m.group(1).rstrip(" \t#"), ""
         elif line.lstrip().startswith("|"):
             flush()
             rows, start = [], i + 1

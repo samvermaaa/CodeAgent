@@ -27,7 +27,7 @@ def test_budget_forces_a_final_answer_without_tools(index):
     result = ask("loop forever", index, llm, max_steps=2)
     assert result.steps == 2
     assert result.answer.startswith("Done")
-    assert llm.calls[-1][-1]["content"].startswith("Tool budget used up")
+    assert any(c[-1]["content"].startswith("Tool budget used up") for c in llm.calls)
 
 
 def test_tool_errors_are_reported_not_raised(index):

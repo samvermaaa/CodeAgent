@@ -25,12 +25,15 @@ IDENTIFIERS = {
 CALLS = {
     "call": ("function",), "call_expression": ("function",), "new_expression": ("constructor",),
     "method_invocation": ("name",), "object_creation_expression": ("type",), "macro_invocation": ("macro",),
+    "type_conversion_expression": ("type",),  # how the Go grammar reads `F[int](3)`
     "jsx_self_closing_element": ("name",), "jsx_opening_element": ("name",),
 }
 MEMBERS = {  # `a.b.name(...)`: the last part is the thing called
     "attribute": "attribute", "member_expression": "property", "selector_expression": "field",
     "field_expression": "field", "scoped_identifier": "name", "generic_function": "function",
     "scoped_type_identifier": "name", "generic_type": None,
+    # `f!()` in TypeScript, `F[int](x)` in Go: still a call of f
+    "non_null_expression": None, "type_instantiation_expression": None, "index_expression": "operand",
 }
 IMPORTS = {
     "import_statement", "import_from_statement", "future_import_statement", "import_declaration", "use_declaration",
@@ -79,6 +82,10 @@ def _kind(node) -> str:
             name = parent.child_by_field_name("name")
             if name is not None and name.id == top.id:
                 return "def"
+    if node.parent is not None and node.parent.type == "token_tree":  # inside a Rust macro there is no call node
+        after = node.next_sibling
+        if after is not None and after.type == "token_tree" and after.text[:1] == b"(":
+            return "call"
     up = node.parent
     for _ in range(6):
         if up is None:
@@ -89,34 +96,38 @@ def _kind(node) -> str:
     return "ref"
 
 
-def _parse(text: str, lang: str) -> tuple[dict[str, dict[int, str]], set[int]] | None:
-    """(name -> {line: strongest kind on that line}, lines that hold code) from one walk over the syntax tree."""
+def _parse(text: str, lang: str) -> tuple[dict[str, dict[int, str]], str] | None:
+    """(name -> {line: strongest kind on that line}, the text with comments and docstrings blanked) from one walk."""
     parser = _parser(lang)
     if parser is None:
         return None
     src = text.encode("utf-8", errors="replace")
     rank = {"call": 3, "def": 2, "import": 1, "ref": 0}
     out: dict[str, dict[int, str]] = defaultdict(dict)
-    code: set[int] = set()
+    prose: list[tuple[int, int]] = []
     stack = [parser.parse(src).root_node]
     while stack:
         node = stack.pop()
-        if "comment" in node.type or _is_docstring(node):
+        if "comment" in node.type or (lang == "python" and _is_docstring(node)):
+            prose.append((node.start_byte, node.end_byte))
             continue
-        children = node.children
-        if not children:
-            code.update(range(node.start_point[0] + 1, node.end_point[0] + 2))
         if node.type in IDENTIFIERS:
             name = src[node.start_byte:node.end_byte].decode("utf-8", "replace").lstrip("#")
             line, kind = node.start_point[0] + 1, _kind(node)
             old = out[name].get(line)
             if old is None or rank[kind] > rank[old]:
                 out[name][line] = kind
-        stack.extend(children)
-    return dict(out), code
+        stack.extend(node.children)
+    code, at = [], 0
+    for start, end in sorted(prose):
+        code.append(src[at:start].decode("utf-8", "replace"))
+        code.append(re.sub(r"[^\n]", " ", src[start:end].decode("utf-8", "replace")))
+        at = max(at, end)
+    code.append(src[at:].decode("utf-8", "replace"))
+    return dict(out), "".join(code)
 
 
-def _parsed(index: RepoIndex, path: str) -> tuple[dict[str, dict[int, str]], set[int]] | None:
+def _parsed(index: RepoIndex, path: str) -> tuple[dict[str, dict[int, str]], str] | None:
     cache = index.__dict__.setdefault("_parsed_cache", {})
     if path not in cache:
         text = index.read(path)
@@ -160,7 +171,8 @@ def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrenc
             inner = min((s for s in spans.get(path, ()) if s.start <= i <= s.end), key=lambda s: s.end - s.start, default=None)
             kind = found.get(i)
             if kind is None:
-                kind = "text" if parsed is None else "string" if i in parsed[1] else "comment"
+                in_code = parsed is not None and rx.search(parsed[1], start, end if end >= 0 else len(text))
+                kind = "text" if parsed is None else "string" if in_code else "comment"
             within = inner.qualname if inner and not (kind == "def" and inner.name == ident) else ""
             out.append(Occurrence(path, i, kind, line.strip()[:200], within))
     order = {"def": 0, "call": 1, "ref": 2, "import": 3, "text": 4, "string": 5, "comment": 6}
@@ -169,8 +181,8 @@ def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrenc
     return out[:limit]
 
 
-def code_lines(index: RepoIndex, path: str) -> set[int] | None:
-    """Lines of a parsed file that hold code, i.e. anything besides comments and docstrings. None if not parsed."""
+def code_text(index: RepoIndex, path: str) -> str | None:
+    """The file with comments and docstrings replaced by spaces, same length and lines. None if it is not parsed."""
     parsed = _parsed(index, path)
     return parsed[1] if parsed else None
 
