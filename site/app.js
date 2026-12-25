@@ -40,11 +40,13 @@ function argText(args) {
 const marks = (t, more = (x) => x) => {
   const code = [];
   const held = t.replace(/\x00/g, "").replace(/`([^`]+)`/g, (_, c) => `\x00${code.push(c) - 1}\x00`);
-  return more(esc(held)).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\x00(\d+)\x00/g, (_, n) => `<code>${more(esc(code[n]))}</code>`);
+  const back = (s) => s.replace(/\x00(\d+)\x00/g, (_, n) => code[n]);
+  const linked = held.replace(/\[([^\[\]\n]+)\]\(([^()\s]+:\d+(?:-\d+)?)\)/g, (_, label, to) => back(label) === to ? label : `${label} (${to})`); // [src/a.py:3](src/a.py:3)
+  return more(esc(linked)).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\x00(\d+)\x00/g, (_, n) => `<code>${more(esc(code[n]))}</code>`);
 };
 
 const table = (rows, cell) => {
-  const cells = (r) => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((x) => x.trim());
+  const cells = (r) => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((x) => x.trim().replace(/\\\|/g, "|"));
   const isRule = (r) => /^[|\s:-]+$/.test(r);
   const head = isRule(rows[1] || "") ? cells(rows[0]) : null;
   const tr = (r, tag) => `<tr>${r.map((x) => `<${tag}>${cell(x)}</${tag}>`).join("")}</tr>`;
@@ -66,13 +68,13 @@ function render(md, citations) {
     if (!c.valid) return `<span class="cite is-bad" title="Not found in the repo">${label}</span>`;
     return c.url ? `<a class="cite" href="${esc(c.url)}" target="_blank" rel="noopener">${label}</a>` : `<span class="cite">${label}</span>`;
   };
-  const link = /\[([^\[\]\n]+)\]\(([^()\s]+:\d+(?:-\d+)?)\)/g; // [src/a.py:3](src/a.py:3)
-  const inline = (t) => marks(t.replace(link, (_, label, to) => (label.replace(/`/g, "") === to ? to : `${label} (${to})`)), cite);
+  const inline = (t) => marks(t, cite);
   const out = [];
   const blocks = md.replace(/\r/g, "").split(/```/);
   blocks.forEach((blk, i) => {
     if (i % 2) { out.push(`<pre><code>${esc(blk.replace(/^\w*\n/, ""))}</code></pre>`); return; }
-    for (const para of blk.split(/\n{2,}/)) {
+    const apart = blk.replace(/^([^|\n]*[^|\s][^|\n]*)\n(?=\s*\|.*\n\s*\|[\s:|-]+$)/gm, "$1\n\n"); // a table right under its lead-in
+    for (const para of apart.split(/\n{2,}/)) {
       const lines = para.replace(/\s+$/, "").split("\n").filter((l) => l.trim());
       if (!lines.length) continue;
       if (lines.length > 1 && lines.every((l) => l.trim().startsWith("|"))) out.push(table(lines, inline));
@@ -166,7 +168,10 @@ form.addEventListener("submit", async (e) => {
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
     for (;;) {
-      const { value, done } = await reader.read();
+      // the server says something every 10 seconds, so a long silence means the line is dead
+      let quiet;
+      const { value, done } = await Promise.race([reader.read(), new Promise((_, no) => { quiet = setTimeout(() => no(new TypeError("silent")), 45000); })])
+        .finally(() => clearTimeout(quiet));
       if (done) break;
       buf += dec.decode(value, { stream: true });
       let cut;
@@ -228,6 +233,7 @@ form.addEventListener("submit", async (e) => {
     }
   } finally {
     if (!finished && !mine.signal.aborted) {
+      mine.abort(); // stop a reader that still waits
       trace.querySelectorAll(".ui-win__st:not(.is-done)").forEach((st) => { if (st.textContent === "Running") st.textContent = "Stopped"; });
       claims.forEach((c) => { if (c.verdict === "pending") c.verdict = "unchecked"; });
       if (claims.size) paint();

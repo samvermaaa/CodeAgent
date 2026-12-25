@@ -8,10 +8,10 @@ it is used for that request only and never stored or logged.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
-import queue
 import threading
 import time
 from collections import OrderedDict, defaultdict, deque
@@ -280,7 +280,6 @@ def _stream(events) -> StreamingResponse:
     """Run a generator of events as SSE; a failure becomes an `error` event instead of a cut connection.
 
     The work runs in its own thread, so a comment line can go out while a model call takes its time."""
-    out: queue.Queue[str | None] = queue.Queue()
     gone = threading.Event()  # the reader left: stop at the next event
 
     def messages():
@@ -295,22 +294,29 @@ def _stream(events) -> StreamingResponse:
             logger.exception("stream failed")
             yield _sse({"type": "error", "message": "Internal error while working on this"})
 
-    def work():
+    def work(put):
+        t0, n, source = time.monotonic(), 0, messages()
         try:
-            for message in messages():
+            for message in source:
                 if gone.is_set():
                     break
-                out.put(message)
+                put(message)
+                n += 1
+        except RuntimeError:  # the server is shutting down: its event loop is closed
+            return
         finally:
-            out.put(None)
+            source.close()
+            logger.info("stream %s after %d events, %.1f s", "abandoned" if gone.is_set() else "done", n, time.monotonic() - t0)
+        put(None)
 
-    def run():
-        threading.Thread(target=work, daemon=True).start()
+    async def run():  # async, so that Starlette ends it at once when the reader leaves
+        loop, out = asyncio.get_running_loop(), asyncio.Queue()
+        threading.Thread(target=work, args=(lambda m: loop.call_soon_threadsafe(out.put_nowait, m),), daemon=True).start()
         try:
             while True:
                 try:
-                    message = out.get(timeout=PING_S)
-                except queue.Empty:
+                    message = await asyncio.wait_for(out.get(), PING_S)
+                except asyncio.TimeoutError:
                     message = ": still working\n\n"
                 if message is None:
                     return

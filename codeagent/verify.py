@@ -152,8 +152,9 @@ def is_citation(c: Citation, index: RepoIndex) -> bool:
     name = c.path.rsplit("/", 1)[-1]
     if resolve_path(c.path, index) is not None:
         return True
-    if "/" not in c.path and not c.path.startswith(".") and not _FILE_NAME.search(name):  # `imap.host.fr:993`, `retry.max:5`
-        return name in _BARE_FILES
+    if "/" not in c.path and not c.path.startswith(".") and not (_FILE_NAME.search(name) or _RARE_FILE.search(name)):
+        ending = "." + name.rsplit(".", 1)[-1]  # `imap.host.fr:993` and `retry.max:5` are no files, unless the repo has such files
+        return name in _BARE_FILES or any(p.endswith(ending) for p in index.files)
     return ("." in name or name in _BARE_FILES) and name.lower() not in _PRODUCTS
 
 
@@ -218,14 +219,30 @@ def mentioned_names(claim: Claim) -> list[str]:
 
 
 _FILE_NAME = re.compile(r"\.(?:py|js|jsx|mjs|cjs|ts|tsx|go|rs|java|md|json|toml|ya?ml|txt|rst|css|scss|html|sh|cfg|ini|conf|lock|"
-                        r"xml|sql|env|c|h|cc|cpp|cxx|hpp|hh|rb|php|kts?|swift|cs|fs|vb|scala|clj|exs?|erl|hs|ml|lua|r|jl|dart|pl|pm|"
-                        r"m|mm|zig|nim|vue|svelte|astro|sass|less|htm|bash|zsh|fish|ps1|bat|cmd|gradle|tf|proto|graphql|gql|prisma|"
-                        r"ipynb|csv|tsv|mdx|adoc|properties|mod|sum|cmake|mk|pyi|pyx|mts|cts|sol|s|asm)$", re.IGNORECASE)
+                        r"xml|sql|env|c|h|cc|cpp|hpp|rb|php|kt|swift)$", re.IGNORECASE)
+# `go.mod:3` is a file, but `np.mod` in a sentence is a name, so these count only with a line number
+_RARE_FILE = re.compile(r"\.(?:cxx|hh|kts|cs|fs|vb|scala|clj|exs?|erl|hs|ml|lua|r|jl|dart|pl|pm|m|mm|zig|nim|vue|svelte|astro|sass|"
+                        r"less|htm|bash|zsh|fish|ps1|bat|cmd|gradle|groovy|tf|tfvars|proto|graphql|gql|prisma|ipynb|csv|tsv|mdx|"
+                        r"adoc|properties|mod|sum|cmake|mk|pyi|pyx|mts|cts|sol|s|asm|ejs|erb|hbs|j2|tpl|cshtml|razor|svg|jsonc|"
+                        r"json5|jsonl|patch|diff|log|service|dockerfile)$", re.IGNORECASE)
 _NEGATIVE = re.compile(r"\b(no|not|never|nothing|none|nowhere|without|absent|missing|remov\w+|lacks?|cannot)\b|n't\b", re.IGNORECASE)
 _USE = (r"(?:us(?:e|es|ed|ing)|call(?:s|ed)?|defin(?:e|es|ed)|declar(?:e|es|ed)|exist(?:s|ed)?|appears?|contain(?:s|ed)?|hav(?:e|ing)|"
         r"has|includ(?:e|es|ed)|import(?:s|ed)?|referenc(?:e|es|ed)|export(?:s|ed)?|provid(?:e|es|ed)|expos(?:e|es|ed)|ship(?:s|ped)?|"
         r"implement(?:s|ed)?|present|found|invok(?:e|es|ed)|mention(?:s|ed)?|need(?:s|ed)?|part)")
-_NOT = r"(?:not|never|no longer|cannot|\w+n't)"
+_NOT = r"(?:not|never|no longer|nowhere|cannot|\w+n't)"
+_NOUN = r"(?:function|method|class|helper|hook|option|flag|variable|constant|module|parameter|setting|endpoint|type|command|field|key)"
+_GONE = re.compile(r"\b(?:unused|dead|gone|missing|absent|undefined|undeclared|removed|dropped|deleted|unreferenced)\b", re.IGNORECASE)
+_IS = r"(?:is|are|was|were|has|have|had|been|being|got|does|do|did)"
+_DENIED_BEFORE = re.compile(  # what comes right before the name
+    rf"\b(?:no|zero)(?: such)? $|\b(?:no|zero) (?:\w+ ){{0,3}}(?:{_USE}|{_NOUN}|named|of|to) (?:the |an? |any )?$"
+    rf"|\b(?:nothing|nobody|no one|none)\b.*\b(?:{_USE}|of|to) (?:the |an? |any )?$|\blacks? (?:the |an? |any )?$"
+    rf"|\b{_NOT} (?:\w+ )?{_USE} (?:the |an? |any )?(?:{_NOUN} )?$"
+    r"|^\W*(?:(?:this|the|my) \w+ |we |i |it )?(?:remov|delet|dropp?)(?:e|es|ed|s)? (?:the |unused |dead |old )*$", re.IGNORECASE)
+_DENIED_AFTER = re.compile(  # what comes right after it
+    rf"\W*(?:{_NOUN} )?(?:{_IS} )*(?:{_NOT} (?:\w+ )?(?:being )?{_USE}\b|{_NOT} (?:in|part of|anywhere in) (?:the|this) (?:code|repo|project)\w*"
+    r"|(?:\w+ )?(?:unused|dead|gone|missing|absent|undefined|undeclared|removed|dropped|deleted|unreferenced)\b"
+    r"|(?:no|zero) (?:calls?|callers?|uses?|usages?|references?|definition)\b)", re.IGNORECASE)
+_PLAIN_VERB = re.compile(rf"\W?\s*(?:{_NOUN} )?(?:never |always |also |only |\w+ly )?(?!{_IS}\b|{_NOT}\b|{_USE}\b|and\b|or\b)[a-z]+(?:s|ed)\b", re.IGNORECASE)
 
 
 def _denies(said: str, name: str) -> bool | None:
@@ -233,17 +250,17 @@ def _denies(said: str, name: str) -> bool | None:
 
     "`refresh_token` never expires" says it exists; "nothing calls `refresh_token`" and "`refresh_token` was dropped" do not."""
     said = said.replace("`", "").replace("*", "")
-    at = said.find(name)
-    if at < 0:
+    m = re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", said)
+    if m is None:
         return None
-    before, after = re.split(r"[,;:.]\s", said[:at])[-1], re.split(r"[,;:.](?:\s|$)", said[at + len(name):])[0]
-    if re.search(rf"\b(?:no|nothing|nobody|none|nowhere|zero|lacks?|{_NOT}(?: \w+)? {_USE})\b", before, re.IGNORECASE):
+    before, after = re.split(r"[,;:.]\s", said[:m.start()])[-1], re.split(r"[,;:.](?:\s|$)", said[m.end():])[0]
+    if _DENIED_BEFORE.search(before) or _DENIED_AFTER.match(after):
         return True
-    if re.match(rf"\W*(?:\w+ )?(?:{_NOT}(?: \w+)? {_USE}\b|(?:is|are|was|were|has been|have been|got) (?:\w+ )?(?:unused|dead|gone|missing|"
-                r"absent|undefined|undeclared|removed|dropped|deleted|unreferenced)\b|has (?:no|zero) (?:calls?|callers?|uses?|usages?|"
-                r"references?|definition)\b|(?:does|do) not exist)", after, re.IGNORECASE):
-        return True
-    return None if _NEGATIVE.search(before) else False
+    if _NEGATIVE.search(before):
+        return None
+    if _PLAIN_VERB.match(after):  # "X returns 401 when the token is not valid", "X never expires"
+        return False
+    return None if _NEGATIVE.search(after) or _GONE.search(after) else False
 
 
 _ABOUT_USE = re.compile(r"\b(call|invo|us(e|ed|es|ing)\b|run|trigger|schedul|regist|referenc|import|defin|declar|locat|live|unused|"
@@ -605,7 +622,8 @@ class Verifier:
                 if not self.second_look or self.llm is None:
                     break
                 batches, run = [doubt[i:i + 2] for i in range(0, len(doubt), 2)], self._investigate
-            with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            pool = ThreadPoolExecutor(max_workers=WORKERS)
+            try:
                 for job in as_completed([pool.submit(run, b, packs, results) for b in batches]):  # shown as they finish
                     for r in job.result():
                         if r.verdict == "not_a_claim":
@@ -614,6 +632,8 @@ class Verifier:
                             continue
                         results[r.id] = r
                         yield {"type": "verdict", "claim": r.to_dict()}
+            finally:  # the reader left, or a job failed: do not start the rest
+                pool.shutdown(wait=False, cancel_futures=True)
         for c in todo:
             if c.id in results and results[c.id].verdict != "unchecked":
                 self._memo[self._key(c)] = results[c.id]

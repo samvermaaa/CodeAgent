@@ -96,11 +96,30 @@ def test_a_comment_does_not_become_proof_next_to_a_real_line(repo, second):
     ("`validate_token` doesn't exist.", True),
     ("There is no `validate_token` function.", True),
     ("It works without `validate_token`.", None),
+    ("The `validate_token` function is never called.", True),
+    ("The `validate_token` function is not defined.", True),
+    ("`validate_token` is not in the code.", True),
+    ("`validate_token` is no longer in the codebase.", True),
+    ("`validate_token` is nowhere in the repo.", True),
+    ("`validate_token` is not currently being used.", True),
+    ("`validate_token` was deprecated and later removed.", None),
+    ("`validate_token` (removed in v2) is gone.", True),
+    ("The PR removes `validate_token`.", True),
+    ("Removed `validate_token`, which was dead code.", True),
+    ("No code calls `validate_token`.", True),
+    ("If no token is given `validate_token` returns None.", None),
+    ("With no arguments `validate_token` returns 3.", None),
+    ("`validate_token` calls `other_thing` first.", False),
+    ("`validate_token` is async.", False),
 ])
 def test_what_an_absent_name_settles(repo, text, denies):
     pack = V.Pack(extract_claims(text)[0], repo)
     assert "does not appear" in pack.facts[0]
     assert (pack.proves(1, "supported"), pack.proves(1, "contradicted")) == (denies is True, denies is False)
+
+
+def test_a_name_inside_a_longer_name_is_not_it():
+    assert V._denies("`get_user_by_id` is used, but nothing calls `get_user`.", "get_user") is True
 
 
 def test_two_short_lines_are_proof_when_they_are_whole(repo):

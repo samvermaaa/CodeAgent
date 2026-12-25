@@ -211,13 +211,18 @@ def _checkouts(url: str, ref: str | None, settings: Settings) -> list[Path]:
     return sorted((p for p in name.parent.glob(name.name + "*") if p.suffix != ".tmp"), key=lambda p: p.stat().st_mtime)
 
 
+MAX_CHECKOUTS = 3  # of one repo, however young: a small disk must not fill up with refreshes
+
+
 def drop_checkouts(spec: str, settings: Settings, keep: Iterable[Path] = (), older_than: float = 0) -> None:
     """Delete the checkouts of a repo, except those in `keep` and those fetched in the last `older_than` seconds:
     another process may be reading them."""
     if is_remote(spec):
         url, _, ref = parse_remote(spec, settings)
-        for path in _checkouts(url, ref, settings):
-            if path not in keep and time.time() - path.stat().st_mtime >= older_than:
+        found = _checkouts(url, ref, settings)
+        for path in found:
+            old = time.time() - path.stat().st_mtime >= older_than or path not in found[-MAX_CHECKOUTS:]
+            if path not in keep and old:
                 remove_tree(path)
 
 

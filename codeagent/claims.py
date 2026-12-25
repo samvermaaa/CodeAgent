@@ -106,12 +106,15 @@ def _sentences(text: str) -> list[str]:
     # spans and abbreviations may contain dots that do not end a sentence; \x01 keeps "`" a sentence start
     masked = re.sub(r"`[^`]*`", lambda m: "`" + mask(m), text)
     masked = _ABBREV.sub(mask, masked)
-    parts = [p for p in _SENTENCE.split(masked) if p.strip()]
+    parts, pos = [], 0
+    for m in _SENTENCE.finditer(masked):
+        part, pos = masked[pos:m.start()].strip(), m.end()
+        # "**Bold lead-in.** The rest": the split took the closing stars, so the opening ones go too
+        parts.append(part[2:] if "**" in m.group() and part.startswith("**") and part.count("**") % 2 else part)
+    parts.append(masked[pos:])
     out = []
-    for p in parts:
+    for p in filter(str.strip, parts):
         p = re.sub(r"`?\x00(\d+)\x00", lambda m: keep[int(m.group(1))], p).strip()
-        if p.count("**") % 2 and p.startswith("**"):  # "**Bold lead-in.** The rest": the split took the closing stars
-            p = p[2:]
         bare = strip_citations(p)
         if out and not re.search(r"\w{2,}", bare):  # "(`a.py:1-3`)." belongs to the sentence before it
             out[-1] += " " + p
@@ -123,14 +126,22 @@ def _sentences(text: str) -> list[str]:
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 
 
+def _is_source(text: str) -> bool:
+    """Only a label and citations, "Source: `a.py:3`": it belongs to the statement before it."""
+    return bool(parse_citations(text)) and bool(re.fullmatch(r"\W*\w+:\W*", strip_citations(text, " ")))
+
+
+def _introduces(text: str) -> bool:
+    """"The defaults are:" says nothing itself when a list follows."""
+    return text.rstrip(" *_").endswith(":") and not re.search(r"`|\d", text)
+
+
 def _is_claim(text: str) -> bool:
     cites = parse_citations(text)
     prose = strip_citations(text, " ")
     outside = re.sub(r"`[^`]*`", " ", prose)
     bare = re.sub(r"[`*_#|()\[\]]", " ", prose).strip()
-    if bare.endswith("?") or re.fullmatch(r"\W*\w+:\W*", bare):  # a question, or just "Source: a.py:3"
-        return False
-    if bare.endswith(":") and not cites and not re.search(r"`|\d", prose):  # "The defaults are:" introduces, the list states
+    if bare.endswith("?") or _is_source(text):
         return False
     words = len(re.findall(r"[^\W\d_]{2,}", bare))
     # "`login` returns `401`" and "Timeout is 30" are short, and exactly what is worth checking
@@ -149,13 +160,18 @@ def extract_claims(text: str) -> list[Claim]:
 
     def add(parts: list[tuple[str, int]]) -> None:
         """One block (paragraph, list item or table): neighbours share their citations."""
-        nonlocal lead
+        nonlocal lead, intro
         block: list[Claim] = []
         for part, line in parts:
             if not _is_claim(part):
                 cites = parse_citations(part)
                 target = block[-1] if block else (claims[-1] if claims else None)
-                if cites and target is not None and not re.search(r"\w{3,}", strip_citations(part)):
+                if _is_source(part):
+                    if target is None:
+                        block.append(Claim(0, part, line, cites, [], ""))
+                    else:
+                        target.citations += [c for c in cites if c not in target.citations]
+                elif cites and target is not None and not re.search(r"\w{3,}", strip_citations(part)):
                     target.nearby += [c for c in cites if c not in target.citations]
                 continue
             context = " > ".join(x for x in (heading, lead) if x)
@@ -166,13 +182,20 @@ def extract_claims(text: str) -> list[Claim]:
                 after = next((b.citations for b in block[i + 1:] if b.citations), [])
                 before = next((b.citations for b in reversed(block[:i]) if b.citations), [])
                 c.nearby += [x for x in (after or before or inherited) if x not in c.nearby]
+        if block and intro is not None:
+            claims[:] = [c for c in claims if c is not intro]
+        intro = None
         claims.extend(block)
+        if block and _introduces(block[-1].text):
+            intro = block[-1]
 
     i, para, para_line = 0, [], 0
+    intro: Claim | None = None  # dropped once the list after it makes a statement
 
     def flush() -> None:
-        nonlocal para, lead
+        nonlocal para, lead, intro
         if para:
+            intro = None
             joined = " ".join(p.strip() for p in para)
             add([(s, para_line) for s in _sentences(joined)])
             lead = joined if joined.rstrip(" *_`").endswith(":") else ""
@@ -183,6 +206,7 @@ def extract_claims(text: str) -> list[Claim]:
         fence = _FENCE.match(line)
         if fence:
             flush()
+            intro = None
             mark = fence.group(1)
             i += 1
             while i < len(lines) and not lines[i].strip().startswith(mark):
