@@ -62,8 +62,9 @@ def test_closing_a_check_cancels_what_has_not_started(repo):
     while next(stream)["type"] != "verdict":
         pass
     stream.close()
+    before = Counting.calls
     time.sleep(0.5)
-    assert Counting.calls <= 3 * V.WORKERS  # 15 batches with a retry each would be 30
+    assert Counting.calls <= before + 2 * V.WORKERS < 30  # only the batches under way finish, each with one retry
 
 
 @pytest.mark.parametrize("text", [

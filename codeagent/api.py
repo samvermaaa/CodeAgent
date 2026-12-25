@@ -310,14 +310,14 @@ def _stream(events) -> StreamingResponse:
             logger.info("stream %s after %d events, %.1f s", "abandoned" if gone.is_set() else "done", n, time.monotonic() - t0)
 
     async def run():  # async, so that Starlette ends it at once when the reader leaves
-        loop, out = asyncio.get_running_loop(), asyncio.Queue()
+        loop, out, t0 = asyncio.get_running_loop(), asyncio.Queue(), time.monotonic()
         threading.Thread(target=work, args=(lambda m: loop.call_soon_threadsafe(out.put_nowait, m),), daemon=True).start()
         try:
             while True:
                 try:
                     message = await asyncio.wait_for(out.get(), PING_S)
                 except asyncio.TimeoutError:
-                    message = ": still working\n\n"
+                    message = f": still working, {time.monotonic() - t0:.0f} s\n\n"
                 if message is None:
                     return
                 yield message

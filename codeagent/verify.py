@@ -160,9 +160,11 @@ def is_citation(c: Citation, index: RepoIndex) -> bool:
 
 def _not_indexed(c: Citation, index: RepoIndex) -> bool:
     """The file is there but was left out (too large, ignored, a lock file), so the citation cannot be judged."""
+    if resolve_path(c.path, index) is not None:  # nearly always, and asking the disk is slow
+        return False
     try:
         full = resolve_inside(index.source.root, normalise_path(c.path))
-        return resolve_path(c.path, index) is None and full is not None and full.is_file()
+        return full is not None and full.is_file()
     except (OSError, ValueError):
         return False
 
