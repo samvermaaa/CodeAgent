@@ -102,15 +102,19 @@ STYLES = {"supported": "green", "contradicted": "red", "miscited": "yellow", "un
 
 def _render_claims(claims: list[dict]) -> None:
     """Everything that is not simply supported, worst first."""
+    from codeagent.verify import NO_MODEL
+
     order = list(STYLES)
-    for c in sorted((c for c in claims if c["verdict"] != "supported"), key=lambda c: (order.index(c["verdict"]), c["line"])):
+    if any(c["reason"] == NO_MODEL for c in claims):
+        console.print("[dim]No model was used: only cited files, lines and names were checked.[/dim]")
+    for c in sorted((c for c in claims if c["verdict"] != "supported" and c["reason"] != NO_MODEL), key=lambda c: (order.index(c["verdict"]), c["line"])):
         style = STYLES[c["verdict"]]
         console.print(f"[{style}]● {c['verdict']}[/] ", Text(" ".join(c["text"].split())[:240]), sep="")
         detail = c["correction"] or c["reason"]
         if detail:
             console.print(Text("    " + " ".join(detail.split())[:400], style="dim"))
-        if c["evidence"]:
-            console.print(Text(f"    {c['evidence']['path']}:{c['evidence']['start']}-{c['evidence']['end']}", style="dim"))
+        if ev := c["evidence"]:
+            console.print(Text(f"    {ev['path']}:{ev['start']}" + (f"-{ev['end']}" if ev["end"] != ev["start"] else ""), style="dim"))
 
 
 def _tally(counts: dict[str, int]) -> str:

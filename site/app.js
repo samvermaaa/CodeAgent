@@ -37,8 +37,19 @@ function argText(args) {
 }
 
 // Escaped text with `code` and **bold**; the stars in `f(**kwargs)` are code, not bold.
-const marks = (t, more = (x) => x) => t.split(/(`[^`]+`)/).map((part, i) =>
-  i % 2 ? `<code>${more(esc(part.slice(1, -1)))}</code>` : more(esc(part)).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")).join("");
+const marks = (t, more = (x) => x) => {
+  const code = [];
+  const held = t.replace(/\x00/g, "").replace(/`([^`]+)`/g, (_, c) => `\x00${code.push(c) - 1}\x00`);
+  return more(esc(held)).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\x00(\d+)\x00/g, (_, n) => `<code>${more(esc(code[n]))}</code>`);
+};
+
+const table = (rows, cell) => {
+  const cells = (r) => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((x) => x.trim());
+  const isRule = (r) => /^[|\s:-]+$/.test(r);
+  const head = isRule(rows[1] || "") ? cells(rows[0]) : null;
+  const tr = (r, tag) => `<tr>${r.map((x) => `<${tag}>${cell(x)}</${tag}>`).join("")}</tr>`;
+  return `<table>${head ? `<thead>${tr(head, "th")}</thead>` : ""}<tbody>${rows.slice(head ? 2 : 0).map((r) => tr(cells(r), "td")).join("")}</tbody></table>`;
+};
 
 // Small, safe markdown: code fences, inline code, bold, bullets, paragraphs; citations become links.
 function render(md, citations) {
@@ -61,10 +72,14 @@ function render(md, citations) {
   blocks.forEach((blk, i) => {
     if (i % 2) { out.push(`<pre><code>${esc(blk.replace(/^\w*\n/, ""))}</code></pre>`); return; }
     for (const para of blk.split(/\n{2,}/)) {
-      const lines = para.trim().split("\n").filter(Boolean);
+      const lines = para.replace(/\s+$/, "").split("\n").filter((l) => l.trim());
       if (!lines.length) continue;
-      if (lines.every((l) => /^\s*([-*]|\d+\.)\s/.test(l))) {
-        out.push("<ul>" + lines.map((l) => `<li>${inline(l.replace(/^\s*([-*]|\d+\.)\s/, ""))}</li>`).join("") + "</ul>");
+      if (lines.length > 1 && lines.every((l) => l.trim().startsWith("|"))) out.push(table(lines, inline));
+      else if (lines.every((l) => /^\s*([-*]|\d+\.)\s/.test(l))) {
+        out.push("<ul>" + lines.map((l) => {
+          const [, pad, mark] = l.match(/^(\s*)([-*]|\d+\.)\s/);
+          return `<li${pad.length > 1 ? ' class="is-sub"' : ""}><i>${/\d/.test(mark) ? mark : "•"}</i><span>${inline(l.replace(/^\s*([-*]|\d+\.)\s/, ""))}</span></li>`;
+        }).join("") + "</ul>");
       } else {
         out.push(`<p>${lines.map((l) => inline(l.replace(/^#+\s*/, ""))).join("<br>")}</p>`);
       }
@@ -91,7 +106,7 @@ function claimRow(c) {
   const link = !ev ? "" : ev.url ? `<a class="cite" href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(at)}</a>` : `<span class="cite">${esc(at)}</span>`;
   const why = c.verdict === "supported" ? "" : plain(c.correction || c.reason || "");
   return `<li class="claim is-${esc(c.verdict)}"><b class="claim__v">${WORD[c.verdict] || esc(c.verdict)}</b>` +
-    `<p>${plain(c.text)}</p>${why || link ? `<p class="claim__why">${why} ${link}</p>` : ""}</li>`;
+    `${/^\s*\|/.test(c.text) ? table(c.text.trim().split("\n"), plain) : `<p>${plain(c.text)}</p>`}${why || link ? `<p class="claim__why">${why} ${link}</p>` : ""}</li>`;
 }
 
 function claimList(claims) {
@@ -206,6 +221,7 @@ form.addEventListener("submit", async (e) => {
     if (!finished) throw new Error("The connection closed before the answer was complete");
   } catch (err) {
     if (err.name !== "AbortError") {
+      if (err instanceof TypeError) err = new Error("The connection dropped before the check finished. Try again"); // fetch says only "network error"
       const hint = /not found|private/i.test(err.message) ? " Check the repo name." : /quota|LLM|model|429/i.test(err.message) ? " You can add your own model key." : "";
       setStatus(`${String(err.message).replace(/[.\s]+$/, "")}.${hint}`, true);
     }

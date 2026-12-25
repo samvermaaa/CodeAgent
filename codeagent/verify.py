@@ -22,7 +22,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote as url_quote
@@ -564,8 +564,8 @@ class Verifier:
                     break
                 batches, run = [doubt[i:i + 2] for i in range(0, len(doubt), 2)], self._investigate
             with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-                for got in pool.map(lambda b: run(b, packs, results), batches):  # noqa: B023 - used in this iteration
-                    for r in got:
+                for job in as_completed([pool.submit(run, b, packs, results) for b in batches]):  # shown as they finish
+                    for r in job.result():
                         if r.verdict == "not_a_claim":
                             results.pop(r.id, None)
                             yield {"type": "dropped", "id": r.id}

@@ -82,3 +82,21 @@ def test_caller_openai_key_never_goes_to_the_servers_endpoint(settings, monkeypa
 
     assert target(server.with_llm("openai", "caller-key")) == ("api.openai.com", "caller-key")
     assert target(server.with_llm("openai", None)) == ("integrate.api.nvidia.com", "server-key")
+
+
+def test_a_quiet_stream_is_kept_alive(client, repo, monkeypatch):
+    """A model call can take a minute. Without a sign of life, whatever sits in between drops the connection."""
+    import time
+
+    from codeagent import agent, api
+
+    def slow(*_a, **_k):
+        time.sleep(0.5)
+        yield {"type": "done", "answer": "ok"}
+
+    monkeypatch.setattr(api, "PING_S", 0.1)
+    monkeypatch.setattr(api, "_llm", lambda s: object())
+    monkeypatch.setattr(agent, "stream_agent", slow)
+    r = client.post("/api/ask/stream", json={"source": str(repo), "question": "Where is login?"})
+    assert ": still working" in r.text and '"type": "done"' in r.text
+    assert r.text.index(": still working") < r.text.index('"type": "done"')

@@ -172,3 +172,8 @@ def test_a_quote_that_was_not_copied_exactly_gets_one_more_chance(repo):
     got = check(repo, text, reply(wrong), reply(right))
     assert got.claims[0].verdict == "supported" and got.llm_calls == 2
     assert check(repo, text, reply(wrong), reply(wrong)).claims[0].verdict == "unproven"
+
+
+def test_lead_ins_are_not_statements_but_their_items_are():
+    text = "The full defaults are:\n\n- `limit` is 2\n\nSource: src/a.py:3-9.\n\n**Fast.** It caches every answer.\n"
+    assert [c.text for c in extract_claims(text)] == ["`limit` is 2", "It caches every answer."]

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import queue
 import threading
 import time
 from collections import OrderedDict, defaultdict, deque
@@ -60,6 +61,7 @@ _BUILD_LOCKS = [threading.Lock() for _ in range(64)]  # shared by hash, so the l
 _HITS: defaultdict[str, deque] = defaultdict(deque)
 REQUEST_BUDGET_S = 240
 TRUST_PROXY = bool(os.environ.get("VERCEL") or os.environ.get("CODEAGENT_TRUST_PROXY"))
+PING_S = 10.0  # a stream says something at least this often, or proxies and phones drop it as dead
 VERIFY_BUDGET_S = 110  # hosted functions stop at 300 s; the agent itself needs part of that
 RATE_LIMIT, RATE_WINDOW = 30, 600  # shortcut: per-process limiter; use Redis/Upstash when running many instances
 
@@ -275,8 +277,13 @@ def ask_stream(body: AskRequest, settings: Settings = Depends(llm_settings)) -> 
 
 
 def _stream(events) -> StreamingResponse:
-    """Run a generator of events as SSE; a failure becomes an `error` event instead of a cut connection."""
-    def run():
+    """Run a generator of events as SSE; a failure becomes an `error` event instead of a cut connection.
+
+    The work runs in its own thread, so a comment line can go out while a model call takes its time."""
+    out: queue.Queue[str | None] = queue.Queue()
+    gone = threading.Event()  # the reader left: stop at the next event
+
+    def messages():
         try:
             for ev in events():
                 yield _sse(ev)
@@ -287,6 +294,29 @@ def _stream(events) -> StreamingResponse:
         except Exception:  # noqa: BLE001 - surface as an event; details stay in server logs
             logger.exception("stream failed")
             yield _sse({"type": "error", "message": "Internal error while working on this"})
+
+    def work():
+        try:
+            for message in messages():
+                if gone.is_set():
+                    break
+                out.put(message)
+        finally:
+            out.put(None)
+
+    def run():
+        threading.Thread(target=work, daemon=True).start()
+        try:
+            while True:
+                try:
+                    message = out.get(timeout=PING_S)
+                except queue.Empty:
+                    message = ": still working\n\n"
+                if message is None:
+                    return
+                yield message
+        finally:
+            gone.set()
 
     return StreamingResponse(run(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

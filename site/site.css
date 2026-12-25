@@ -144,3 +144,10 @@ main > :is(section, .section):not(.hero, .section--hero) > :is(.wrap, .container
 }
 @media (max-width: 639px) { .hero .pill .muted { display: none; } }
 @media (max-width: 639px) { .answer .cite { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; } }
+.answer__body ul:not(.claims) { list-style: none; margin: 0 0 12px; padding: 0; }
+.answer__body ul:not(.claims) li { display: grid; grid-template-columns: 22px minmax(0, 1fr); margin: 0 0 4px; max-width: 68ch; }
+.answer__body ul:not(.claims) li.is-sub { margin-left: 22px; }
+.answer__body ul:not(.claims) i { font-style: normal; color: var(--p-muted); }
+.answer__body table { display: block; overflow-x: auto; margin: 0 0 12px; border-collapse: collapse; font-size: 14px; }
+.answer__body :is(th, td) { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--u-line); text-align: left; vertical-align: top; }
+.answer__body th { font-weight: 500; }

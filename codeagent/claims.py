@@ -110,6 +110,8 @@ def _sentences(text: str) -> list[str]:
     out = []
     for p in parts:
         p = re.sub(r"`?\x00(\d+)\x00", lambda m: keep[int(m.group(1))], p).strip()
+        if p.count("**") % 2 and p.startswith("**"):  # "**Bold lead-in.** The rest": the split took the closing stars
+            p = p[2:]
         bare = strip_citations(p)
         if out and not re.search(r"\w{2,}", bare):  # "(`a.py:1-3`)." belongs to the sentence before it
             out[-1] += " " + p
@@ -126,7 +128,9 @@ def _is_claim(text: str) -> bool:
     prose = strip_citations(text, " ")
     outside = re.sub(r"`[^`]*`", " ", prose)
     bare = re.sub(r"[`*_#|()\[\]]", " ", prose).strip()
-    if bare.endswith("?"):
+    if bare.endswith("?") or re.fullmatch(r"\W*\w+:\W*", bare):  # a question, or just "Source: a.py:3"
+        return False
+    if bare.endswith(":") and not cites and not re.search(r"`|\d", prose):  # "The defaults are:" introduces, the list states
         return False
     words = len(re.findall(r"[^\W\d_]{2,}", bare))
     # "`login` returns `401`" and "Timeout is 30" are short, and exactly what is worth checking
