@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 IGNORED_DIRS = frozenset({
@@ -57,9 +58,14 @@ def looks_binary(data: bytes) -> bool:
     return b"\x00" in data[:8192]
 
 
+@lru_cache(maxsize=256)
+def _resolved(root: Path) -> Path:
+    return root.resolve()
+
+
 def resolve_inside(root: Path, rel_path: str) -> Path | None:
     """Resolve rel_path under root, or None if it escapes (../, absolute paths, symlinks)."""
-    root = root.resolve()
+    root = _resolved(root)
     try:
         candidate = (root / rel_path.lstrip("/\\")).resolve()
     except (OSError, ValueError):

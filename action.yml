@@ -1,0 +1,70 @@
+name: CodeAgent verify
+description: Check what your docs or an AI answer say about the code, against the code
+author: Sam Verma
+branding: { icon: check-square, color: blue }
+
+inputs:
+  files:
+    description: Markdown or text files to check, one per line (globs allowed)
+    default: README.md
+  text:
+    description: Text to check in place of files, for example a pull request body
+    default: ""
+  fail-on:
+    description: Fail the job on these verdicts, comma separated. Empty never fails.
+    default: contradicted
+  static:
+    description: "'true' checks only that cited files and lines exist; needs no model key"
+    default: "false"
+  provider:
+    description: gemini, openai or anthropic. The key comes from GEMINI_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY.
+    default: ""
+  model:
+    description: Model name; empty uses the provider's default
+    default: ""
+  sarif:
+    description: Path for a SARIF report to upload to code scanning; empty writes none
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with: { python-version: "3.12" }
+    - shell: bash
+      env: { ACTION_PATH: "${{ github.action_path }}" }
+      run: |
+        python -m venv "$RUNNER_TEMP/codeagent"
+        "$RUNNER_TEMP/codeagent/bin/pip" install --quiet "$ACTION_PATH[anthropic]"
+    - shell: bash
+      env:  # inputs reach the script as variables, never as code
+        IN_FILES: ${{ inputs.files }}
+        IN_TEXT: ${{ inputs.text }}
+        IN_FAIL_ON: ${{ inputs.fail-on }}
+        IN_STATIC: ${{ inputs.static }}
+        IN_PROVIDER: ${{ inputs.provider }}
+        IN_MODEL: ${{ inputs.model }}
+        IN_SARIF: ${{ inputs.sarif }}
+      run: |
+        shopt -s globstar nullglob
+        files=()
+        if [ -n "$IN_TEXT" ]; then
+          printf '%s\n' "$IN_TEXT" > "$RUNNER_TEMP/text.md"
+          files=("$RUNNER_TEMP/text.md")
+        else
+          while IFS= read -r pattern; do
+            [ -n "$pattern" ] || continue
+            IFS= matches=($pattern)
+            files+=("${matches[@]}")
+          done <<< "$IN_FILES"
+        fi
+        if [ ${#files[@]} -eq 0 ]; then echo "::error::No files match: $IN_FILES"; exit 2; fi
+        args=(--repo . --fail-on "$IN_FAIL_ON" --format md --out "$RUNNER_TEMP/report.md")
+        if [ "$IN_STATIC" = "true" ]; then args+=(--static); fi
+        if [ -n "$IN_PROVIDER" ]; then args+=(--provider "$IN_PROVIDER"); fi
+        if [ -n "$IN_MODEL" ]; then args+=(--model "$IN_MODEL"); fi
+        if [ -n "$IN_SARIF" ]; then args+=(--sarif "$IN_SARIF"); fi
+        code=0
+        "$RUNNER_TEMP/codeagent/bin/codeagent" verify "${args[@]}" -- "${files[@]}" || code=$?
+        if [ -f "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+        exit $code

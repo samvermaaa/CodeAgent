@@ -143,8 +143,12 @@ class Toolbox:
     def _lines(self, path: str) -> list[str]:
         path = normalise_path(path)
         if path not in self._lines_cache:
-            if is_ignored(path) or resolve_inside(self.index.source.root, path) is None:
-                raise ToolError(f"Access to {path!r} is not allowed (outside the repo, ignored, or a secret file)")
+            safe = self.index.__dict__.setdefault("_safe_paths", set())  # resolving is slow: once per file and index
+            if path not in safe:
+                if is_ignored(path) or resolve_inside(self.index.source.root, path) is None:
+                    raise ToolError(f"Access to {path!r} is not allowed (outside the repo, ignored, or a secret file)")
+                if path in self.index.files:
+                    safe.add(path)
             text = self.index.read(path)
             if text is None:
                 raise ToolError(f"{path!r} is not an indexed file. Use list_dir or search_code to find paths.")

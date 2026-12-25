@@ -16,8 +16,10 @@ import shutil
 import threading
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +50,9 @@ _SUFFIXES = (("ies", "i"), ("ied", "i"), ("ier", "i"), ("ing", ""), ("ers", ""),
              ("es", ""), ("s", ""), ("y", "i"))
 
 
+MAX_TEXT_CHARS = 48_000_000  # file text kept in memory per index; past this, files are read from disk
+
+
 def _stem(tok: str) -> str:
     """Crude suffix stripper: classify/classified/classifier -> classifi. Good enough for BM25 recall."""
     for suf, rep in _SUFFIXES:
@@ -60,13 +65,18 @@ def tokenize(text: str) -> list[str]:
     """Identifiers are kept whole *and* split: `getUserById` -> getuserbyid, get, user, by, id."""
     out: list[str] = []
     for word in _WORD.findall(text):
-        low = word.lower()
-        parts = [p.lower() for p in _SUBWORD.findall(word)]
-        if len(low) > 1 and low not in STOPWORDS:
-            out.append(_stem(low))
-        if len(parts) > 1:
-            out.extend(_stem(p) for p in parts if len(p) > 1 and p not in STOPWORDS)
+        out.extend(_word_tokens(word))
     return out
+
+
+@lru_cache(maxsize=65_536)  # code repeats its words: a repo has far fewer distinct words than words
+def _word_tokens(word: str) -> tuple[str, ...]:
+    low = word.lower()
+    parts = [p.lower() for p in _SUBWORD.findall(word)]
+    out = [_stem(low)] if len(low) > 1 and low not in STOPWORDS else []
+    if len(parts) > 1:
+        out += [_stem(p) for p in parts if len(p) > 1 and p not in STOPWORDS]
+    return tuple(out)
 
 
 class BM25:
@@ -202,9 +212,25 @@ class RepoIndex:
 
     def read(self, path: str) -> str | None:
         """Text of an indexed file (only indexed files are readable through tools)."""
+        texts = self.__dict__.setdefault("_texts", {})  # opening files again and again was 94% of a claim check
+        if path in texts:
+            return texts[path]
         if path not in self.files:
             return None
-        return (self.source.root / path).read_bytes().decode("utf-8", errors="replace")
+        try:
+            text = (self.source.root / path).read_bytes().decode("utf-8", errors="replace")
+        except OSError:  # deleted or locked since it was indexed
+            return None
+        self._text_chars = self.__dict__.get("_text_chars", 0) + len(text)
+        if self._text_chars <= MAX_TEXT_CHARS:
+            texts[path] = text
+        return text
+
+    def warm(self) -> None:
+        """Read every file into memory in parallel, for work that is about to look at all of them."""
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            for _ in pool.map(self.read, list(self.files)):
+                pass
 
     def summary(self) -> dict:
         return {"repo_id": self.source.repo_id, "name": self.source.name, "spec": self.source.spec,
@@ -300,14 +326,10 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
     symbols: list[Symbol] = []
     langs: Counter[str] = Counter()
     loc = 0
-    for n, rel in enumerate(paths):
+    for n, (rel, data) in enumerate(_read_all(source.root, paths)):
         if progress and n % 50 == 0:
             progress("chunking", n, len(paths))
-        try:
-            data = (source.root / rel).read_bytes()
-        except OSError:
-            continue
-        if looks_binary(data):
+        if data is None or looks_binary(data):
             continue
         files[rel] = hashlib.sha1(data).hexdigest()
         text = data.decode("utf-8", errors="replace")
@@ -328,6 +350,20 @@ def build_index(source: Source, settings: Settings, embedder: Embedder | None = 
                     stats=stats, signature=signature)
     idx.attach_embedder(embedder)
     return idx
+
+
+def _read_all(root: Path, paths: list[str]) -> Iterator[tuple[str, bytes | None]]:
+    """Contents of the files, read in parallel: opening them one by one was half of the build time."""
+    def read(rel: str) -> bytes | None:
+        try:
+            return (root / rel).read_bytes()
+        except OSError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for i in range(0, len(paths), 200):  # in slices, so a big repo is never in memory twice
+            part = paths[i:i + 200]
+            yield from zip(part, pool.map(read, part))
 
 
 def _embed_incremental(chunks, files, embedder, previous, progress) -> np.ndarray:

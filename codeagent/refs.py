@@ -12,7 +12,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 
-from codeagent.chunking import _parser, language_for, split_lines
+from codeagent.chunking import _parser, language_for
 from codeagent.index import RepoIndex
 from codeagent.profile import is_test_path
 
@@ -89,25 +89,39 @@ def _kind(node) -> str:
     return "ref"
 
 
-def _parse_names(text: str, lang: str) -> dict[str, dict[int, str]] | None:
-    """name -> {line: strongest kind on that line}, for every identifier in the file."""
+def _parse(text: str, lang: str) -> tuple[dict[str, dict[int, str]], set[int]] | None:
+    """(name -> {line: strongest kind on that line}, lines that hold code) from one walk over the syntax tree."""
     parser = _parser(lang)
     if parser is None:
         return None
     src = text.encode("utf-8", errors="replace")
     rank = {"call": 3, "def": 2, "import": 1, "ref": 0}
     out: dict[str, dict[int, str]] = defaultdict(dict)
+    code: set[int] = set()
     stack = [parser.parse(src).root_node]
     while stack:
         node = stack.pop()
+        if "comment" in node.type or _is_docstring(node):
+            continue
+        children = node.children
+        if not children:
+            code.update(range(node.start_point[0] + 1, node.end_point[0] + 2))
         if node.type in IDENTIFIERS:
             name = src[node.start_byte:node.end_byte].decode("utf-8", "replace").lstrip("#")
             line, kind = node.start_point[0] + 1, _kind(node)
             old = out[name].get(line)
             if old is None or rank[kind] > rank[old]:
                 out[name][line] = kind
-        stack.extend(node.children)
-    return dict(out)
+        stack.extend(children)
+    return dict(out), code
+
+
+def _parsed(index: RepoIndex, path: str) -> tuple[dict[str, dict[int, str]], set[int]] | None:
+    cache = index.__dict__.setdefault("_parsed_cache", {})
+    if path not in cache:
+        text = index.read(path)
+        cache[path] = None if text is None else _parse(text, language_for(path))
+    return cache[path]
 
 
 def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrence]:
@@ -115,30 +129,38 @@ def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrenc
     ident = re.sub(r"[^\w$]", "", str(name).replace("()", "").split(".")[-1].split("::")[-1])
     if not ident:
         return []
-    cache = index.__dict__.setdefault("_names_cache", {})
     if ident in (memo := index.__dict__.setdefault("_occ_cache", {})):
         return memo[ident][:limit]
     rx = re.compile(rf"(?<![\w$]){re.escape(ident)}(?![\w$])")
-    spans = defaultdict(list)
-    for s in index.symbols:
-        spans[s.path].append(s)
+    spans = index.__dict__.get("_spans")
+    if spans is None:
+        index.warm()
+        spans = defaultdict(list)
+        for s in index.symbols:
+            spans[s.path].append(s)
+        index.__dict__["_spans"] = spans
     out: list[Occurrence] = []
     for path in index.files:
         text = index.read(path)
         if text is None or ident not in text:
             continue
-        if path not in cache:
-            cache[path] = _parse_names(text, language_for(path))
-        names = cache[path]
-        found = (names or {}).get(ident, {})
-        for i, line in enumerate(split_lines(text), 1):
-            if len(line) > 5000 or not rx.search(line):
+        parsed = _parsed(index, path)
+        found = parsed[0].get(ident, {}) if parsed else {}
+        i, last, pos = 1, 0, 0
+        for m in rx.finditer(text):
+            i += text.count("\n", pos, m.start())
+            pos = m.start()
+            if i == last:
                 continue
-            inner = min((s for s in spans[path] if s.start <= i <= s.end), key=lambda s: s.end - s.start, default=None)
+            last = i
+            start, end = text.rfind("\n", 0, pos) + 1, text.find("\n", pos)
+            line = text[start:end if end >= 0 else len(text)]
+            if len(line) > 5000:
+                continue
+            inner = min((s for s in spans.get(path, ()) if s.start <= i <= s.end), key=lambda s: s.end - s.start, default=None)
             kind = found.get(i)
             if kind is None:
-                code = code_lines(index, path)
-                kind = "text" if code is None else "string" if i in code else "comment"
+                kind = "text" if parsed is None else "string" if i in parsed[1] else "comment"
             within = inner.qualname if inner and not (kind == "def" and inner.name == ident) else ""
             out.append(Occurrence(path, i, kind, line.strip()[:200], within))
     order = {"def": 0, "call": 1, "ref": 2, "import": 3, "text": 4, "string": 5, "comment": 6}
@@ -149,23 +171,8 @@ def occurrences(index: RepoIndex, name: str, limit: int = 400) -> list[Occurrenc
 
 def code_lines(index: RepoIndex, path: str) -> set[int] | None:
     """Lines of a parsed file that hold code, i.e. anything besides comments and docstrings. None if not parsed."""
-    cache = index.__dict__.setdefault("_code_lines", {})
-    if path not in cache:
-        text, parser = index.read(path), _parser(language_for(path))
-        if text is None or parser is None:
-            cache[path] = None
-        else:
-            lines: set[int] = set()
-            stack = [parser.parse(text.encode("utf-8", errors="replace")).root_node]
-            while stack:
-                node = stack.pop()
-                if "comment" in node.type or _is_docstring(node):
-                    continue
-                if node.child_count == 0:
-                    lines.update(range(node.start_point[0] + 1, node.end_point[0] + 2))
-                stack.extend(node.children)
-            cache[path] = lines
-    return cache[path]
+    parsed = _parsed(index, path)
+    return parsed[1] if parsed else None
 
 
 def _is_docstring(node) -> bool:

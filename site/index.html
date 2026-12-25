@@ -142,8 +142,8 @@
   <section class="section" id="demo" style="--hm: 2" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="grid grid--top">
-        <h2 class="span-5" id="demo-h">Ask the agent about any public GitHub repo</h2>
-        <p class="span-6 start-7 lead-ink">Type a GitHub repo and a question. The trace on the left fills in as the agent searches and reads; the answer on the right links every citation to its lines. <a class="link" href="#faq">Bring your own model key</a></p>
+        <h2 class="span-5" id="demo-h">Ask about a repo, or check what an AI said about it</h2>
+        <p class="span-6 start-7 lead-ink">Ask, and the agent reads the code, answers, then checks its own answer line by line. Or paste an answer from ChatGPT, Claude or a README and see which statements the code contradicts. <a class="link" href="#faq">Bring your own model key</a></p>
       </div>
       <div class="ui app fill" data-ui-pause-host>
         <div class="app__pane app__pane--list">
@@ -176,9 +176,14 @@
         </div>
         <div class="app__pane app__pane--open">
           <form class="ask" id="ask" autocomplete="off">
+            <fieldset class="ask__mode"><legend class="sr">What to do</legend>
+              <label><input type="radio" name="mode" value="ask" checked><span>Ask a question</span></label>
+              <label><input type="radio" name="mode" value="verify"><span>Check an answer</span></label>
+            </fieldset>
             <div class="ask__row">
               <label class="ask__field ask__field--repo"><span>Repo</span><input name="repo" value="spf13/cobra" required maxlength="200" spellcheck="false" aria-label="GitHub repo, as owner/name or a URL"></label>
-              <label class="ask__field ask__field--q"><span>Question</span><input name="q" value="How is the bash completion script generated?" required maxlength="500" aria-label="Your question"></label>
+              <label class="ask__field ask__field--q" data-for="ask"><span>Question</span><input name="q" value="How is the bash completion script generated?" required maxlength="500" aria-label="Your question"></label>
+              <label class="ask__field ask__field--text" data-for="verify" hidden><span>What the AI said about this repo</span><textarea name="text" rows="4" maxlength="20000" aria-label="Text to check">When a user mistypes a command, cobra suggests similar ones, using a Levenshtein distance of 3 by default. Prefix matching of commands is off by default. `MaximumNArgs(n)` returns an error when more than n arguments are passed.</textarea></label>
               <button class="btn btn--primary ask__go" type="submit">Ask</button>
             </div>
             <details class="ask__key">

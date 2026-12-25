@@ -58,7 +58,7 @@ def describe(spec: str, settings: Settings) -> tuple[str, str]:
 
 def _git(*args: str, cwd: Path | None = None, timeout: int = 120) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"}
-    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
+    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=timeout, env=env)
     if proc.returncode != 0:
         raise SourceError(proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "git failed")
     return proc.stdout.strip()

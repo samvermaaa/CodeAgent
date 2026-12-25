@@ -23,6 +23,14 @@ function row(name, sub, state) {
   return li;
 }
 
+function finish(li, sub) {
+  if (!li) return;
+  li.querySelector(".ui-win__sub").textContent = sub;
+  const st = li.querySelector(".ui-win__st");
+  st.textContent = "Done";
+  st.classList.add("is-done");
+}
+
 function argText(args) {
   if (!args) return "";
   return args.query || args.pattern || args.path || args.name || args.symbol || JSON.stringify(args).slice(0, 60);
@@ -64,14 +72,51 @@ repoIn.addEventListener("input", () => {
   if (qIn.value === sampleQ) { qIn.value = ""; qIn.placeholder = "What would you like to know about this repo?"; }
 });
 
+// Verdicts: one row per statement, with the deciding code. A later verdict for the same id replaces the first.
+const WORD = { supported: "Shown by the code", contradicted: "Contradicted by the code", miscited: "True, wrong lines cited",
+  unproven: "Not settled by the code found", unchecked: "Not checked", pending: "Checking" };
+const RANK = ["contradicted", "miscited", "unproven", "unchecked", "pending", "supported"];
+const plain = (t) => esc(t.replace(/\s+/g, " ")).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+
+function claimRow(c) {
+  const ev = c.evidence, at = ev && `${ev.path}:${ev.start}${ev.end > ev.start ? "-" + ev.end : ""}`;
+  const link = !ev ? "" : ev.url ? `<a class="cite" href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(at)}</a>` : `<span class="cite">${esc(at)}</span>`;
+  const why = c.verdict === "supported" ? "" : plain(c.correction || c.reason || "");
+  return `<li class="claim is-${esc(c.verdict)}"><b class="claim__v">${WORD[c.verdict] || esc(c.verdict)}</b>` +
+    `<p>${plain(c.text)}</p>${why || link ? `<p class="claim__why">${why} ${link}</p>` : ""}</li>`;
+}
+
+function claimList(claims) {
+  const sorted = [...claims].sort((a, b) => RANK.indexOf(a.verdict) - RANK.indexOf(b.verdict) || a.id - b.id);
+  return `<ul class="claims">${sorted.map(claimRow).join("")}</ul>`;
+}
+
+const tally = (counts) => Object.entries(counts).filter(([, n]) => n).map(([v, n]) => `${n} ${v}`).join(", ") || "nothing to check";
+
+const goBtn = form.querySelector(".ask__go");
+function syncMode() {
+  const mode = form.elements.mode.value;
+  form.querySelectorAll("[data-for]").forEach((el) => {
+    el.hidden = el.dataset.for !== mode;
+    el.querySelector("input, textarea").required = !el.hidden;
+  });
+  goBtn.textContent = mode === "ask" ? "Ask" : "Check";
+}
+form.querySelectorAll("[name=mode]").forEach((r) => r.addEventListener("change", syncMode));
+syncMode(); // the browser may restore the choice after a reload
+
 let controller;
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   controller?.abort();
   controller = new AbortController();
   const fd = new FormData(form);
-  const repo = fd.get("repo").trim(), question = fd.get("q").trim();
-  if (!repo || !question) return;
+  const checking = fd.get("mode") === "verify";
+  const repo = fd.get("repo").trim(), question = fd.get("q").trim(), text = fd.get("text").trim();
+  if (!repo || !(checking ? text : question)) return;
+  const claims = new Map();
+  let answerHtml = "", verifyRow = null;
+  const paint = () => { body.innerHTML = answerHtml + (claims.size ? (checking ? "" : "<h3>Checked against the code</h3>") + claimList(claims.values()) : ""); };
   const headers = { "Content-Type": "application/json" };
   if (fd.get("provider") && fd.get("key")) { headers["X-LLM-Provider"] = fd.get("provider"); headers["X-LLM-Key"] = fd.get("key"); }
 
@@ -86,8 +131,8 @@ form.addEventListener("submit", async (e) => {
   button.disabled = true;
 
   try {
-    const res = await fetch(`${API}/api/ask/stream`, { method: "POST", headers, signal: controller.signal,
-      body: JSON.stringify({ source: repo, question, max_steps: 8 }) });
+    const res = await fetch(`${API}/api/${checking ? "verify" : "ask"}/stream`, { method: "POST", headers, signal: controller.signal,
+      body: JSON.stringify(checking ? { source: repo, text } : { source: repo, question, max_steps: 8 }) });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail?.[0]?.msg || err.detail || `The server answered ${res.status}`);
@@ -104,18 +149,41 @@ form.addEventListener("submit", async (e) => {
         if (!line.startsWith("data:")) continue;
         const ev = JSON.parse(line.slice(5));
         if (ev.type === "status") setStatus(ev.text);
-        else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. Thinking.`); }
+        else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking ? "Finding the code behind each statement" : "Thinking"}.`); }
         else if (ev.type === "tool_call") { calls++; meta.textContent = `${calls} tool call${calls > 1 ? "s" : ""}`; pending.set(ev.id, row(ev.name, argText(ev.args), "run")); }
         else if (ev.type === "tool_result") {
           const li = pending.get(ev.id);
           if (li) { li.querySelector(".ui-win__sub").textContent = ev.summary || ""; const st = li.querySelector(".ui-win__st"); st.textContent = ev.ok ? "Done" : "Failed"; st.classList.toggle("is-done", ev.ok); }
         } else if (ev.type === "answer") {
-          body.innerHTML = render(ev.text || "", ev.citations || []);
-        } else if (ev.type === "done") {
-          const cs = ev.citations || [], ok = cs.filter((c) => c.valid).length;
-          row("verify", `${cs.length} citation${cs.length === 1 ? "" : "s"}, ${ok} found in the files`, "done");
-          body.innerHTML = render(ev.answer || "", cs);
-          setStatus(`${calls} tool calls, ${ev.llm_calls} LLM calls, ${(ev.latency_ms / 1000).toFixed(1)} s, ${ev.model}`);
+          answerHtml = render(ev.text || "", ev.citations || []);
+          claims.clear();
+          paint();
+          if (ev.repaired) row("repair", "rewrote the statements the code contradicts", "done");
+        } else if (ev.type === "claims") {
+          claims.clear();
+          ev.claims.forEach((c) => claims.set(c.id, { ...c, verdict: "pending" }));
+          verifyRow = row("verify", `${ev.claims.length} statement${ev.claims.length === 1 ? "" : "s"} against the code`, "run");
+          if (!checking) setStatus("Draft answer. Checking each statement against the code.");
+          paint();
+        } else if (ev.type === "verdict") {
+          claims.set(ev.claim.id, ev.claim);
+          paint();
+        } else if (ev.type === "report") {
+          const r = ev.report;
+          claims.clear();
+          r.claims.forEach((c) => claims.set(c.id, c));
+          paint();
+          finish(verifyRow, tally(r.counts));
+          meta.textContent = `${r.claims.length} statements`;
+          setStatus(r.claims.length ? `${tally(r.counts)}. ${(r.latency_ms / 1000).toFixed(1)} s, ${r.model}` : "No statements about code found in this text.");
+        } else if (ev.type === "done" && !checking) {
+          const cs = ev.citations || [];
+          answerHtml = render(ev.answer || "", cs);
+          claims.clear();
+          (ev.check?.claims || []).forEach((c) => claims.set(c.id, c));
+          paint();
+          if (ev.check) finish(verifyRow, tally(ev.check.counts));
+          setStatus(`${ev.repaired ? "Corrected after the check. " : ""}${calls} tool calls, ${ev.llm_calls} LLM calls, ${(ev.latency_ms / 1000).toFixed(1)} s, ${ev.model}`);
           meta.textContent = `${calls} tool calls`;
         } else if (ev.type === "error") throw new Error(ev.message);
       }

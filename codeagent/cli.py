@@ -185,6 +185,7 @@ def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files
            repo: str = RepoOpt,
            fmt: str = typer.Option("text", "--format", "-f", help="text | md | json | sarif"),
            out: Path | None = typer.Option(None, "--out", "-o", help="Write the report to a file instead of stdout."),
+           sarif: Path | None = typer.Option(None, "--sarif", help="Also write a SARIF report to this file."),
            fail_on: str = typer.Option("", help="Exit with code 1 on any of these, e.g. 'contradicted,miscited'."),
            static: bool = typer.Option(False, "--static", help="No model: only check that cited files and lines exist."),
            provider: str | None = typer.Option(None, help="gemini | openai | anthropic"),
@@ -205,12 +206,16 @@ def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files
             raise typer.Exit(2) from exc
     s = _settings(provider=provider, model=model)
     llm = None if static else _llm(s)
+    if static:  # existence checks need no embeddings
+        s = replace(s, embedder="none")
     idx = _load(repo, s)
     reports = {}
     for name, text in texts.items():
         if name != "-":
             err.print(f"[dim]Checking {name}[/dim]")
         reports[name] = V.verify_text(text, idx, llm)
+    if sarif:
+        sarif.write_text(json.dumps(V.to_sarif(reports, __version__), indent=2, ensure_ascii=False), encoding="utf-8")
     if fmt == "text" and out is None:
         for name, rep in reports.items():
             if len(reports) > 1:
