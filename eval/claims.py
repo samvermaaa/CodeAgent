@@ -6,20 +6,24 @@ used while building the checker; cobra and ky were held out.
 
     python -m eval.claims                          # judge with the configured model
     python -m eval.claims --api https://host       # judge through a deployed server
+    python -m eval.claims --api ... --resume       # carry on after a run that broke off
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
+import threading
 import time
+import urllib.error
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 from codeagent.config import get_settings
 from codeagent.index import build_index
-from codeagent.llm import create_llm
+from codeagent.llm import LLMError, create_llm
 from codeagent.sources import open_source
 from codeagent.verify import Verifier
 from eval.agent import _post
@@ -37,16 +41,26 @@ def main() -> None:
     ap.add_argument("--no-second-look", action="store_true")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", default="claims")
+    ap.add_argument("--resume", action="store_true", help="keep the rows of a run that broke off")
     args = ap.parse_args()
     settings = get_settings()
     if args.provider or args.model:
         settings = replace(settings, llm_provider=args.provider or settings.llm_provider, llm_model=args.model or "")
-    rows, model = [], ""
+    rows, model, lost = [], "", []
+    partial = RESULTS_DIR / f"_{args.out}.partial.jsonl"
+    RESULTS_DIR.mkdir(exist_ok=True)
+    kept = [json.loads(x) for x in partial.read_text(encoding="utf-8").splitlines()] if args.resume and partial.exists() else []
+    done = {r["id"]: r for r in kept}
+    if not args.resume:
+        partial.unlink(missing_ok=True)
+    lock = threading.Lock()
     for ds in load_datasets(args.datasets):
         claims = json.loads((EVAL_DIR / "datasets" / f"claims-{ds['name']}.json").read_text(encoding="utf-8"))["claims"]
         idx = None if args.api else build_index(open_source(str(checkout(ds)), settings), settings)
 
         def one(item, ds=ds, idx=idx):
+            if item["id"] in done:
+                return done[item["id"]]
             t0 = time.perf_counter()
             if args.api:
                 rep = _post(f"{args.api.rstrip('/')}/api/verify", {"source": f"{ds['repo']}@{ds['commit']}", "text": item["text"]})
@@ -61,11 +75,23 @@ def main() -> None:
                    "tokens": rep["usage"]["input_tokens"] + rep["usage"]["output_tokens"]}
             good = row["verdict"] in ("supported", "miscited") if row["label"] else row["verdict"] == "contradicted"
             print(f"{'ok  ' if good else 'MISS'} {row['id']:14} {str(row['label']):5} -> {row['verdict']:12} {row['seconds']}s", flush=True)
+            with lock, partial.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row) + "\n")
             return row
 
+        def careful(item, one=one):
+            try:
+                return one(item)
+            except (OSError, LLMError) as exc:  # urllib's errors are OSErrors
+                body = exc.read()[:300] if isinstance(exc, urllib.error.HTTPError) else ""
+                print(f"LOST {item['id']:14} {exc} {body}", flush=True)
+                lost.append(item["id"])
+
         with ThreadPoolExecutor(args.workers) as pool:
-            rows += list(pool.map(one, claims))
-        model = rows[-1]["model"] or model
+            rows += [r for r in pool.map(careful, claims) if r]
+    if lost:  # never publish a score that quietly leaves statements out
+        sys.exit(f"{len(lost)} statements got no answer: {', '.join(lost)}. Run again with --resume.")
+    model = rows[-1]["model"] or model
     write(rows, model + (f" via {args.api}" if args.api else ""), args.out)
 
 

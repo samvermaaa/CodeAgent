@@ -52,6 +52,11 @@ class LLMError(RuntimeError):
     pass
 
 
+def clean(text: str) -> str:
+    """Models sometimes send half an emoji, which no file, terminal or HTTP reply can encode."""
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 def _status(exc: Exception) -> int | None:
     for attr in ("status_code", "code", "status"):
         val = getattr(exc, attr, None)
@@ -80,7 +85,9 @@ class LLMClient(ABC):
             if self.running_out(0):
                 raise LLMError("The time limit for this request was reached")
             try:
-                return self._chat(messages, tools)
+                resp = self._chat(messages, tools)
+                resp.content = clean(resp.content) if resp.content else resp.content
+                return resp
             except Exception as exc:  # noqa: BLE001 - provider SDKs raise many types
                 status = _status(exc)
                 transient = status in RETRYABLE_STATUS or type(exc).__name__ in (

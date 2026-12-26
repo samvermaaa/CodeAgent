@@ -18,6 +18,7 @@ A comment or docstring alone cannot support or contradict a claim about behaviou
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from collections import Counter
@@ -30,11 +31,13 @@ from urllib.parse import quote as url_quote
 from codeagent.chunking import language_for, split_lines
 from codeagent.claims import _BARE_FILES, Citation, Claim, extract_claims, strip_citations
 from codeagent.index import RepoIndex, tokenize
-from codeagent.llm.base import LLMClient, LLMError, Usage
+from codeagent.llm.base import LLMClient, LLMError, Usage, clean
 from codeagent.profile import is_test_path
 from codeagent.refs import code_text, occurrences
 from codeagent.safety import resolve_inside
 from codeagent.tools import SCHEMAS, Toolbox, coverage, normalise_path
+
+logger = logging.getLogger(__name__)
 
 VERDICTS = ("supported", "contradicted", "miscited", "unproven", "unchecked")
 MAX_CLAIMS = 60
@@ -444,7 +447,7 @@ def parse_json_array(text: str | None) -> list[dict]:
             except (ValueError, RecursionError):
                 break
             if isinstance(obj, dict):
-                found.append(obj)
+                found.append({k: clean(v) if isinstance(v, str) else v for k, v in obj.items()})
         if len(found) > len(best):
             best = found
     return best
@@ -629,7 +632,7 @@ class Verifier:
         packs = {c.id: Pack(c, self.index) for c in todo}
         pool = ThreadPoolExecutor(max_workers=WORKERS)
         try:
-            jobs = {pool.submit(self._judge, todo[i:i + BATCH], packs, results): True for i in range(0, len(todo), BATCH)}
+            jobs = {pool.submit(self._safely, self._judge, todo[i:i + BATCH], packs, results): True for i in range(0, len(todo), BATCH)}
             while jobs:
                 for job in wait(jobs, return_when=FIRST_COMPLETED).done:  # shown as they finish
                     first, doubt = jobs.pop(job), []
@@ -644,7 +647,7 @@ class Verifier:
                             doubt.append(packs[r.id].claim)
                     if first and self.second_look and self.llm is not None:  # at once: one slow batch must not cost the others theirs
                         for i in range(0, len(doubt), 2):
-                            jobs[pool.submit(self._investigate, doubt[i:i + 2], packs, results)] = False
+                            jobs[pool.submit(self._safely, self._investigate, doubt[i:i + 2], packs, results)] = False
         finally:  # the reader left, or a job failed: do not start the rest
             pool.shutdown(wait=False, cancel_futures=True)
         for c in todo:
@@ -666,6 +669,15 @@ class Verifier:
         return report
 
     # -- stages --------------------------------------------------------------------------------
+    def _safely(self, stage, batch: list[Claim], packs: dict[int, Pack], results: dict) -> list[ClaimResult]:
+        """One batch that breaks must not cost the reader the others."""
+        try:
+            return stage(batch, packs, results)
+        except Exception:  # noqa: BLE001 - a bug here ends up in the log and as "unchecked"
+            logger.exception("checking %d statements failed", len(batch))
+            return [self._one_vote(c, packs[c.id], results[c.id]) if c.id in results else
+                    self._result(c, packs[c.id], "unchecked", "Not checked: something went wrong on our side") for c in batch]
+
     def _judge(self, batch: list[Claim], packs: dict[int, Pack], _results: dict) -> list[ClaimResult]:
         if self.llm is None:
             return [self._static(c, packs[c.id]) for c in batch]

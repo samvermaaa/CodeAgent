@@ -41,3 +41,4 @@ Thumbs.db
 
 # design-kit working files (screenshots, gate state)
 site/.taste-skill/
+eval/results/_*
