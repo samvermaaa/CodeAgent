@@ -6,6 +6,8 @@
 ![python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
+[![The CodeAgent site: a statement about cobra is contradicted, with the line of code that decides it](docs/screenshot.png)](https://codeagent-app.vercel.app)
+
 Give CodeAgent an answer from ChatGPT, Claude or Copilot, a README or a pull request text. It checks every
 statement against the code and shows the lines that decide it:
 
@@ -27,7 +29,7 @@ pip install git+https://github.com/samvermaaa/CodeAgent
 export GEMINI_API_KEY=...            # or OPENAI_API_KEY with LLM_PROVIDER=openai
 
 codeagent verify README.md -r .                                             # is my README still true?
-pbpaste | codeagent verify -r spf13/cobra                                   # check a copied answer
+pbpaste | codeagent verify -r spf13/cobra                                   # a copied answer (Windows: Get-Clipboard)
 codeagent ask "How is the bash completion script generated?" -r spf13/cobra
 codeagent assess -r . --format sarif -o codeagent.sarif                     # static report, no model
 ```
@@ -54,7 +56,7 @@ the evidence and the rules to the assistant's own model. The other tools are `se
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: samvermaaa/CodeAgent@main
+- uses: samvermaaa/CodeAgent@v3.1.0
   with:
     files: |
       README.md

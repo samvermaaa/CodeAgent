@@ -1,0 +1,25 @@
+# git tag v3.1.0 && git push origin v3.1.0: builds the package and publishes a release with that version's changelog
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev,mcp,anthropic]" build && pytest
+      - name: The tag, the package and the changelog agree
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$(codeagent version)" = "$v"
+          grep -q "^version = \"$v\"$" pyproject.toml
+          awk -v h="## $v" '$0 == h {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          grep -q . notes.md
+      - run: python -m build
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "CodeAgent ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env: { GH_TOKEN: "${{ github.token }}" }

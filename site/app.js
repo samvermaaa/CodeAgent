@@ -222,7 +222,7 @@ form.addEventListener("submit", async (e) => {
   const onEvent = (ev) => {
     if (ev.type === "resumed") { trace.replaceChildren(); pending.clear(); verifyRow = null; calls = 0; } // everything comes again
     else if (ev.type === "status") setStatus(ev.text);
-    else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking || answerText ? "Finding the code behind each statement" : "Thinking"}.`); }
+    else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking || answerText ? "Checking each statement. True ones come first; calling one false takes about a minute" : "Thinking"}.`); }
     else if (ev.type === "tool_call") { calls++; meta.textContent = `${calls} tool call${calls > 1 ? "s" : ""}`; pending.set(ev.id, row(ev.name, argText(ev.args), "run")); }
     else if (ev.type === "tool_result") {
       const li = pending.get(ev.id);

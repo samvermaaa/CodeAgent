@@ -21,7 +21,7 @@ from codeagent import __version__
 from codeagent.config import Settings, get_settings
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, rich_markup_mode="rich",
-                  help="CodeAgent: ask questions about, and assess, any codebase.")
+                  help="CodeAgent: check what an AI, a README or a pull request says about code against the code itself.")
 console = Console()
 err = Console(stderr=True)
 RepoOpt = typer.Option(".", "--repo", "-r", help="Local path, git URL, or GitHub owner/repo\\[@ref].")
@@ -57,7 +57,7 @@ def _llm(settings: Settings):
     except ImportError as exc:
         _missing(settings.llm_provider, exc)
     except ValueError as exc:
-        err.print(f"[red]Error:[/red] {exc}. Set it in the environment or in ~/.config/codeagent/.env.")
+        err.print(f"[red]Error:[/red] {exc}. Set it in the environment or in ~/.config/codeagent/.env. Without a key, `verify --static` still checks cited files and lines.")
         raise typer.Exit(2) from exc
 
 

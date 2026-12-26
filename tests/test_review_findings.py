@@ -36,11 +36,11 @@ def test_absolute_paths_resolve(index):
 
 
 @pytest.mark.parametrize("text", ["[" * 20_000, "a(" * 10_000, "`" + "a.b(" * 5_000 + "`", "# " + "#" * 20_000 + "x",
-                                  "a.py:1," * 3_000, "`" * 20_000, "- " * 10_000, "|" * 20_000, "*" * 20_000 + "a", " " * 20_000 + "x"])
+                                  "a.py:1," * 3_000, "`" * 20_000, "- " * 10_000, "|" * 20_000, "*" * 20_000 + "a", " " * 20_000 + "x"], ids=lambda t: t[:6].strip())
 def test_hostile_text_is_split_quickly(text):
-    t = time.perf_counter()
+    t = time.process_time()  # not the clock on the wall: other programs may be busy
     extract_claims(text)
-    assert time.perf_counter() - t < 1.5
+    assert time.process_time() - t < 1.5
 
 
 @pytest.mark.parametrize("quote", ["return", "user", "self", "(self", "else:", "import"])
