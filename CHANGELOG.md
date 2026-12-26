@@ -5,9 +5,7 @@
 - The site carries on when the connection drops: a returning page rejoins the check that is still running, and if that
   run is gone, only the statements without a verdict are checked again. `/api/ask/stream` and `/api/verify/stream` take
   `run` (any long random id) and `/api/verify/stream` takes `skip` (ids already settled). Verdicts gain `unfinished`.
-- `LLM_CHECK_PARAMS`: extra request parameters for the checking calls of an OpenAI-compatible model, for example to turn
-  its hidden reasoning off.
-- After a rate limit refusal all calls on that key wait together, and one tries first. Checking prompts are smaller.
+- After a rate limit refusal all calls on that key wait together, and one tries first.
 
 ## 3.0.0
 

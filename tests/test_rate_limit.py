@@ -1,47 +1,9 @@
-"""Claim checks must finish within a request: thinking is limited, and only there."""
-
-from types import SimpleNamespace
+"""After a rate-limit refusal, calls on one key wait together instead of each knocking."""
 
 import pytest
 
-from codeagent.config import Settings
-from codeagent.llm import LLMClient, LLMError, LLMResponse, create_llm
+from codeagent.llm import LLMClient, LLMError, LLMResponse
 from codeagent.llm.base import Gate, gate_for
-
-
-def _client(settings, sent):
-    llm = create_llm(settings)
-
-    def create(**kwargs):
-        sent.append(kwargs)
-        return SimpleNamespace(usage=None, choices=[SimpleNamespace(message=SimpleNamespace(content="[]", tool_calls=None))])
-
-    llm._client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-    return llm
-
-
-def test_check_params_go_to_checks_only():
-    pytest.importorskip("openai")
-    sent = []
-    low = {"reasoning_effort": "low"}
-    s = Settings(llm_provider="openai", openai_api_key="k", llm_model="m", check_params=low)
-    llm = _client(s, sent)
-    llm.give_up_at = None
-    llm.chat([])
-    llm.for_checking().chat([])
-    assert "extra_body" not in sent[0] and sent[1]["extra_body"] == low
-    assert sent[1]["timeout"] < sent[0]["timeout"]
-    own = _client(s.with_llm("openai", "visitor", "gpt-4o-mini"), sent)  # another model may refuse unknown fields
-    own.for_checking().chat([])
-    assert "extra_body" not in sent[2]
-
-
-def test_check_params_must_be_an_object(monkeypatch):
-    monkeypatch.setenv("LLM_CHECK_PARAMS", '{"a": 1}')
-    assert Settings.from_env().check_params == {"a": 1}
-    monkeypatch.setenv("LLM_CHECK_PARAMS", "low")
-    with pytest.raises(SystemExit, match="LLM_CHECK_PARAMS"):
-        Settings.from_env()
 
 
 class Clock:

@@ -45,7 +45,7 @@ BATCH = 4
 WORKERS = 8  # calls to the model at once
 PACK_CHARS = 9_000  # evidence per claim
 SNIPPET_LINES = 120
-SECOND_LOOK_STEPS = 2  # each round sends everything again, and providers limit tokens per minute
+SECOND_LOOK_STEPS = 4
 BAD_QUOTE = "The checker quoted"
 NO_MODEL = "Not judged: no model was used."
 
@@ -435,34 +435,16 @@ class Pack:
         if rows:
             self.snippets.append((path, start, last, "\n".join(rows)))
 
-    def render(self, shown: dict[tuple[str, int], int] | None = None) -> str:
-        """`shown` holds the lines that claims before this one in the same prompt already brought along."""
-        c, shown = self.claim, {} if shown is None else shown
+    def render(self) -> str:
+        c = self.claim
         parts = [f'<claim id="{c.id}">', f"Statement: {CLAIM_MARK.sub(' ', c.text)}"]
         if c.context:
             parts.append(f"Appears under: {CLAIM_MARK.sub(' ', c.context[:300])}")
         parts.append("Cites: " + (", ".join(map(str, c.citations)) or "nothing"))
         parts += ["FACTS:"] + [f"F{i}. {f}" for i, f in enumerate(self.facts, 1)] if self.facts else []
         for path, s, e, text in self.snippets:
-            rows, above = [], {}
-            for n, row in enumerate(text.split("\n"), s):
-                if (path, n) in shown:
-                    above.setdefault(shown[path, n], []).append(n)
-                else:
-                    shown[path, n] = c.id
-                    rows.append(row)
-            for cid, ns in above.items():
-                if cid != c.id:
-                    parts.append(f"Code for this statement too: {path}:{ns[0]}-{ns[-1]}, shown under claim {cid} above.")
-            if rows:
-                parts.append(f'<code path="{path}" lines="{s}-{e}">\n' + "\n".join(rows) + "\n</code>")
+            parts.append(f'<code path="{path}" lines="{s}-{e}">\n{text}\n</code>')
         return "\n".join([*parts, "</claim>"])
-
-
-def render_all(packs: Iterable[Pack]) -> str:
-    """The evidence for several claims, each line of code once: statements of one answer are often about the same function."""
-    shown: dict[tuple[str, int], int] = {}
-    return "\n\n".join(p.render(shown) for p in packs)
 
 
 CLAIM_MARK = re.compile(r"</?(?:claim|code)\b[^>]*>")
@@ -642,7 +624,7 @@ def checkable(text: str, index: RepoIndex) -> list[Claim]:
 class Verifier:
     def __init__(self, index: RepoIndex, llm: LLMClient | None, second_look: bool = True,
                  budget_s: float | None = None) -> None:
-        self.index, self.llm, self.second_look = index, llm.for_checking() if llm else None, second_look
+        self.index, self.llm, self.second_look = index, llm, second_look
         self.deadline = time.monotonic() + budget_s if budget_s else None
         self.usage, self.calls = Usage(), 0
         self._memo: dict[str, ClaimResult] = {}  # a repaired answer re-checks only the sentences that changed
@@ -726,6 +708,7 @@ class Verifier:
     def _judge(self, batch: list[Claim], packs: dict[int, Pack], _results: dict) -> list[ClaimResult]:
         if self.llm is None:
             return [self._static(c, packs[c.id]) for c in batch]
+        body = "\n\n".join(packs[c.id].render() for c in batch)
         rows: dict[int, dict] = {}
         error = ""
         for _ in range(2):  # one retry for claims the model skipped or malformed
@@ -735,22 +718,19 @@ class Verifier:
             if self._late():
                 error = "Not checked: the time limit was reached"
                 break
-            prompt = render_all(packs[c.id] for c in left)
+            prompt = body if len(left) == len(batch) else "\n\n".join(packs[c.id].render() for c in left)
             try:
                 resp = self._chat([{"role": "system", "content": JUDGE}, {"role": "user", "content": prompt}])
             except LLMError as exc:
                 error = str(exc)[:200]
                 break
-            got = self._rows(resp.content, left)
-            if len(got) < len(left):
-                logger.warning("verdicts for %d of %d statements in: %.300r", len(got), len(left), resp.content)
-            rows.update(got)
-        done = self._settle_all([c for c in batch if c.id in rows], packs, rows, JUDGE)
+            rows.update(self._rows(resp.content, left))
+        done = self._settle_all([c for c in batch if c.id in rows], packs, rows, body, JUDGE)
         return [done.get(c.id) or self._result(c, packs[c.id], "unchecked", error or "The model returned no verdict")
                 for c in batch]
 
-    def _settle_all(self, batch: list[Claim], packs: dict[int, Pack], rows: dict[int, dict], system: str,
-                    seen: list[str] | None = None, found: str = "") -> dict[int, ClaimResult]:
+    def _settle_all(self, batch: list[Claim], packs: dict[int, Pack], rows: dict[int, dict], body: str, system: str,
+                    seen: list[str] | None = None) -> dict[int, ClaimResult]:
         """Verdicts for the model's rows. A quote that was not copied exactly gets one more chance."""
         out = {c.id: self._settle(c, packs[c.id], rows[c.id], seen) for c in batch}
         bad = [c for c in batch if out[c.id].reason.startswith(BAD_QUOTE)]
@@ -760,7 +740,7 @@ class Verifier:
                      "or a fact label. If no line decides the claim, say unproven.")
             said = json.dumps([rows[c.id] for c in bad], ensure_ascii=False)
             try:
-                resp = self._chat([{"role": "system", "content": system}, {"role": "user", "content": render_all(packs[c.id] for c in bad) + found},
+                resp = self._chat([{"role": "system", "content": system}, {"role": "user", "content": body},
                                    {"role": "assistant", "content": said}, {"role": "user", "content": again}])
             except LLMError:
                 return out
@@ -773,8 +753,8 @@ class Verifier:
         if self._late():
             return [self._one_vote(c, packs[c.id], results[c.id]) for c in batch]
         box = Toolbox(self.index)
-        doubts = render_all(packs[c.id] for c in batch) + "\n\n" + "\n".join(
-            f"First reviewer on claim {c.id}: {results[c.id].verdict}. {results[c.id].reason}" for c in batch)
+        doubts = "\n\n".join(packs[c.id].render() + f"\nFirst reviewer: {results[c.id].verdict}. {results[c.id].reason}"
+                             for c in batch)
         messages: list[dict[str, Any]] = [{"role": "system", "content": SECOND_LOOK}, {"role": "user", "content": doubts}]
         content = None
         try:
@@ -798,7 +778,7 @@ class Verifier:
         except LLMError:
             pass  # keep the first verdicts, softened below
         rows = self._rows(content, batch)
-        done = self._settle_all([c for c in batch if c.id in rows], packs, rows, SECOND_LOOK, list(box.evidence), _shown(messages))
+        done = self._settle_all([c for c in batch if c.id in rows], packs, rows, doubts + _shown(messages), SECOND_LOOK, list(box.evidence))
         for r in done.values():
             r.second_look = True
         return [done.get(c.id) or self._one_vote(c, packs[c.id], results[c.id]) for c in batch]

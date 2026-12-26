@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -40,17 +39,6 @@ def _int(name: str, default: int) -> int:
         raise SystemExit(f"{name} must be a whole number, not {raw!r}") from None
 
 
-def _params(name: str) -> dict:
-    raw = (os.getenv(name) or "").strip()
-    try:
-        value = json.loads(raw or "{}")
-    except ValueError:
-        value = None
-    if not isinstance(value, dict):
-        raise SystemExit(f"{name} must be a JSON object, not {raw!r}")
-    return value
-
-
 @dataclass(frozen=True)
 class Settings:
     llm_provider: str = "gemini"
@@ -59,7 +47,6 @@ class Settings:
     openai_api_key: str = field(default="", repr=False)
     openai_base_url: str | None = None
     anthropic_api_key: str = field(default="", repr=False)
-    check_params: dict = field(default_factory=dict, hash=False)  # extra request fields for claim checking (openai provider)
     embedder: str = "auto"  # auto | none | local | openai | gemini
     embedding_model: str = ""
     cache_dir: Path = field(default_factory=_default_cache)
@@ -84,7 +71,7 @@ class Settings:
         """Copy with a per-request provider/key (bring-your-own-key in the hosted demo)."""
         if not provider:
             return self
-        changes: dict = {"llm_provider": provider, "llm_model": model or "", "check_params": {}}  # made for the server's model
+        changes: dict = {"llm_provider": provider, "llm_model": model or ""}
         if api_key:
             changes[f"{provider}_api_key"] = api_key
             if provider == "openai":  # a caller's key must not go to the server's endpoint (None would: SDK env fallback)
@@ -102,7 +89,6 @@ class Settings:
             openai_api_key=os.getenv("OPENAI_API_KEY", ""),
             openai_base_url=os.getenv("OPENAI_BASE_URL") or None,
             anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", ""),
-            check_params=_params("LLM_CHECK_PARAMS"),
             embedder=os.getenv("EMBEDDER", "auto").lower(),
             embedding_model=os.getenv("EMBEDDING_MODEL", ""),
             cache_dir=Path(os.getenv("CODEAGENT_CACHE", str(_default_cache()))).expanduser(),

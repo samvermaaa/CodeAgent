@@ -118,18 +118,13 @@ class LLMClient(ABC):
     model: str = "?"
     account: str = ""  # calls with the same key share one quota
     max_retries: int = 5  # waits add up to a minute, the usual rate-limit window
-    call_timeout: float = CALL_TIMEOUT
     stop: threading.Event | None = None  # set when nobody waits for the answer any more
     give_up_at: float | None = None  # time.monotonic(): no retry sleeps past this moment
 
-    def for_checking(self) -> LLMClient:
-        """The client that judges statements; it may be told to think less than the one that answers."""
-        return self
-
     def timeout(self) -> float:
         """Seconds the next call may take."""
-        left = self.call_timeout if self.give_up_at is None else self.give_up_at - time.monotonic()
-        return max(1.0, min(self.call_timeout, left))
+        left = CALL_TIMEOUT if self.give_up_at is None else self.give_up_at - time.monotonic()
+        return max(1.0, min(CALL_TIMEOUT, left))
 
     def _still_wanted(self) -> None:
         if self.stop is not None and self.stop.is_set():
