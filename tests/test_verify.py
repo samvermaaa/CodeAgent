@@ -47,7 +47,7 @@ print("not a claim at all, just code")
 |---|---|
 | TTL | 3600 |
 """
-    claims = extract_claims(text)
+    claims = [c for c in extract_claims(text) if not c.source]
     assert [c.text[:12] for c in claims] == ["Passwords ar", "Tokens, e.g.", "`login` retu", "It never log", "| Setting | "]
     assert [str(c) for c in claims[0].citations] == ["src/auth.py:10-12"]
     assert claims[1].citations == [] and str(claims[1].nearby[0]) == "src/auth.py:10-12"

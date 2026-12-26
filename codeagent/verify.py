@@ -47,7 +47,7 @@ PACK_CHARS = 9_000  # evidence per claim
 SNIPPET_LINES = 120
 SECOND_LOOK_STEPS = 4
 BAD_QUOTE = "The checker quoted"
-NO_MODEL = "No model configured; citations exist."
+NO_MODEL = "Not judged: no model was used."
 
 RULES = """Verdicts:
 - "supported": the code shows every part of the claim.
@@ -144,6 +144,9 @@ def resolve_path(path: str, index: RepoIndex) -> str | None:
         if path in index.files:
             return path
     matches = [p for p in index.files if p.endswith("/" + path)]
+    first, _, rest = path.partition("/")
+    if not matches and rest in index.files and first in ("a", "b", index.source.name.rsplit("/", 1)[-1]):
+        return rest  # `repo/src/a.py`, or a diff's `b/src/a.py`
     return matches[0] if len(matches) == 1 else None
 
 
@@ -206,6 +209,13 @@ _KEYWORDS = frozenset("true false null none nil undefined return if else for whi
                       "patch head options".split())
 
 
+def mentioned_files(claim: Claim) -> list[str]:
+    """`src/a.py` without a line number: paths inside the repo, not `~/x.json`, `/etc/x.conf` or `path/to/x.py`."""
+    spans = [s.strip() for s in _SPAN.findall(strip_citations(claim.text))]
+    return [s for s in spans if re.fullmatch(r"[\w@.][\w./@()\[\]-]*", s) and "/" in s and _FILE_NAME.search(s)
+            and not s.startswith(("path/to/", "../"))][:3]
+
+
 def mentioned_names(claim: Claim) -> list[str]:
     """Identifiers the claim talks about, in order; spans first, then code-looking words in the prose."""
     text = claim.text
@@ -242,9 +252,11 @@ _USED = r"(?:used|called|defined|declared|imported|referenced|exported|implement
 _DENIED_BEFORE = re.compile(  # "there is no public X", "nothing calls X", "does not define X", "this PR removes X"
     rf"(?:\bis|\bare|\bwas|\bwere|\bhas|\bhave) (?:no|zero) (?:{_WORD} ){{0,2}}$|^\W*(?:no|zero) (?:such )?$"
     rf"|\b(?:nothing|nobody|no one|no {_WORD}) (?:{_WORD} |in |of ){{0,4}}{_USES} (?:{_WORD} ){{0,2}}$|\b(?:no|zero) (?:uses?|calls?|references?) (?:of|to) $"
-    rf"|\b(?:does|do|did) not (?:\w+ )?{_USES} (?:{_WORD} ){{0,2}}$|\b(?:doesn't|don't|didn't|never) {_USES} (?:{_WORD} ){{0,2}}$"
-    r"|^\W*(?:(?:this|the) (?:pr|commit|change|patch|pull request) |we |i )?(?:removed?|deleted?|dropped)(?: (?:the|unused|dead|old))* $"
-    r"|^\W*(?:this|the) (?:pr|commit|change|patch|pull request) (?:removes|deletes|drops) (?:(?:the|unused|dead|old) )*$", re.IGNORECASE)
+    rf"|\b(?:does|do|did) not (?:\w+ )?{_USES} (?:{_WORD} ){{0,2}}$|\b(?:doesn't|don't|didn't|never) {_USES} (?:{_WORD} ){{0,2}}$", re.IGNORECASE)
+_REMOVES = re.compile(r"^\W*(?:(?:this|the) (?:pr|commit|change|patch|pull request) |we |i )?(?:remove[ds]?|delete[ds]?|drop(?:s|ped)?)\b", re.IGNORECASE)
+_REMOVED_NAME = re.compile(rf"{_REMOVES.pattern}(?: (?:the|an?|unused|dead|old|legacy|obsolete|deprecated))* $", re.IGNORECASE)
+_WHERE_FROM = re.compile(rf"\W*(?:{_NOUN} )?(?:from|after|when|before|if|once|until)\b", re.IGNORECASE)
+_CONDITION = re.compile(r"\b(?:if|when|whenever|unless|until|while|where|once|that|which|who)\b", re.IGNORECASE)
 _DENIED_AFTER = re.compile(  # "X is never used", "X settings do not exist", "X is not in the code", "X was dropped", "X has no callers"
     rf"\W*(?:{_NOUN} )?(?:(?:{_IS} )*{_NOT} (?:\w+ly )?(?:be |being )?{_USED}\b(?! (?:when|if|until|unless|before|after|by|with|for)\b)"
     rf"|(?:{_IS} )+(?:(?:not|no longer) (?:in|part of|anywhere in)|nowhere in) (?:the|this) (?:code|repo|project)\w*"
@@ -266,8 +278,10 @@ def _denies(said: str, name: str) -> bool | None:
         return None
     before = re.split(r"[,;:.]\s", said[max(0, m.start() - 160):m.start()])[-1]
     after = re.split(r"[,;:.](?:\s|$)", said[m.end():m.end() + 160])[0]
+    if _REMOVES.match(before):  # a change that takes it out, or "Removes `slash` from the path"
+        return True if _REMOVED_NAME.match(before) and not _WHERE_FROM.match(after) else None
     if _DENIED_BEFORE.search(before) or _DENIED_AFTER.match(after):
-        return True
+        return None if _CONDITION.search(before) else True  # "fails if `TOKEN` is not defined" does not say it is undefined
     if _DOUBT.search(before):
         return None
     return False if _PLAIN_VERB.match(after) or not _DOUBT.search(after) else None
@@ -336,6 +350,8 @@ class Pack:
         kind, said = self.kinds[n - 1], strip_citations(self.claim.text)
         if kind == "cite":
             return False
+        if kind == "file":  # "writes `out/report.json`" can be true without such a file
+            return verdict == "supported" and _denies(said, self.facts[n - 1].split("`")[1]) is True
         if kind == "absent":  # it proves "there is no X", and refutes "X does this"
             denies = _denies(said, self.facts[n - 1].split("`")[1])
             return denies is not None and (verdict == "supported") == denies
@@ -344,6 +360,10 @@ class Pack:
         return kind == "value" or bool(_ABOUT_USE.search(said))
 
     def _names(self) -> None:
+        for path in mentioned_files(self.claim):
+            c = Citation(path, 1, 1)
+            if resolve_path(path, self.index) is None and not _not_indexed(c, self.index):
+                self._fact("file", f"`{path}` does not appear anywhere among the files of the repository.")
         for name in mentioned_names(self.claim):
             occ = occurrences(self.index, name)
             if not occ and (_FILE_NAME.search(name) or any(name.lower() in p.lower() for p in self.index.files)):

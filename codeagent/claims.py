@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 # `path:12`, `path:12-40`, `path:12-14, 20`, `path:L12-L40`, `path#L12-L40`, `path:12:5` (line:column).
 # Only the line part is a regex; the path is read backwards from it, so no input makes this quadratic.
 _RANGE = r"\d{1,7}(?:\s?[-–]\s?L?\d{1,7})?"
 _LINES = re.compile(rf"(?::L?|#L)({_RANGE}(?:,\s?{_RANGE}(?!\d|\s+[a-z]))*)(?::\d{{1,4}})?(?!\w|:\w|\s?[-–]\d)")
+# "`a.py` line 12", "a.py, lines 3-9", "a.py (L12)"
+_SAID_LINES = re.compile(rf"(?:,?[ \t]{{1,3}}|[ \t]?\()(?:lines?[ \t]|L)({_RANGE}(?:,\s?{_RANGE}(?!\d|\s+[a-z]))*)(?!\w|\.\d)")
 _PATH_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./@[]()+-$~")
 _HOST = re.compile(r"^(?:[\w-]+\.)+(?:com|org|net|io|dev|ai|app|co|cloud|local|internal|co\.[a-z]{2})$|^[\d.]+$|^localhost$", re.IGNORECASE)
 _BARE_FILES = frozenset("Makefile Dockerfile Jenkinsfile Procfile Gemfile Rakefile LICENSE".split())
 _URL = re.compile(r"https?://\S+")
 _FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
-_ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
-_ABBREV = re.compile(r"\b(e\.g|i\.e|etc|vs|cf|approx|no|fig|incl)\.", re.IGNORECASE)
-_SENTENCE = re.compile(r"(?<=[.!?;])[)*_\"']*\s+(?=[A-Z`*_\"'(\[])")
+_ITEM = re.compile(r"^(\s*)(?:[-*+•]|\d+[.)])\s+(.*)$")
+_QUOTED = re.compile(r"^(?:\s{0,3}>\s?)+")
+_ABBREV = re.compile(r"\b(e\.g|i\.e|etc(?!\.\s+[A-Z`])|vs|cf|approx|no|fig|incl)\.", re.IGNORECASE)
+_SENTENCE = re.compile(r"(?<=[.!?;])[)*_\"']*\s+(?=\S)|(?<=[。！？।])\s*(?=\S)")
 MAX_TABLE_ROWS = 14
 
 
@@ -46,7 +50,7 @@ def _find_citations(text: str) -> list[tuple[int, int, str, str]]:
     """(start, end, path, line ranges) of every citation in the text."""
     text = _URL.sub(lambda u: " " * len(u.group()), text)
     out = []
-    for m in _LINES.finditer(text):
+    for m in sorted([*_LINES.finditer(text), *_SAID_LINES.finditer(text)], key=lambda m: m.start()):
         end = m.start() - (text[m.start() - 1:m.start()] == "`")  # `src/a.py`:12
         i = end
         while i > 0 and end - i < 200 and text[i - 1] in _PATH_CHARS:
@@ -97,6 +101,11 @@ def parse_citations(text: str) -> list[Citation]:
     return out
 
 
+def _starts_sentence(ch: str) -> bool:
+    """A capital, a letter of a script without capitals, a symbol such as an emoji, or an opening mark."""
+    return ch in "`*_\"'([" or (ch.isalpha() and not ch.islower()) or unicodedata.category(ch) == "So"
+
+
 def _sentences(text: str) -> list[str]:
     keep: list[str] = []
 
@@ -109,6 +118,8 @@ def _sentences(text: str) -> list[str]:
     masked = _ABBREV.sub(mask, masked)
     parts, pos = [], 0
     for m in _SENTENCE.finditer(masked):
+        if not _starts_sentence(masked[m.end()]):
+            continue
         part, pos = masked[pos:m.start()].strip(), m.end()
         # "**Bold lead-in.** The rest": the split took the closing stars, so the opening ones go too
         parts.append(part[2:] if "**" in m.group() and part.startswith("**") and part.count("**") % 2 else part)
@@ -156,7 +167,7 @@ def _is_claim(text: str) -> bool:
 
 def extract_claims(text: str) -> list[Claim]:
     claims: list[Claim] = []
-    lines = text.replace("\x00", " ").replace("\r\n", "\n").split("\n")
+    lines = [_QUOTED.sub("", x) for x in text.replace("\x00", " ").replace("\r\n", "\n").split("\n")]
     heading, lead = "", ""
 
     def add(parts: list[tuple[str, int]]) -> None:
@@ -176,6 +187,8 @@ def extract_claims(text: str) -> list[Claim]:
                         claims.append(Claim(0, part, line, cites, source=True))
                 elif cites and target is not None and not re.search(r"\w{3,}", strip_citations(part)):
                     target.nearby += [c for c in cites if c not in target.citations]
+                if cites and not _is_source(part) and not re.search(r"\w{3,}", strip_citations(part)):
+                    claims.append(Claim(0, part, line, cites, source=True))
                 continue
             context = " > ".join(x for x in (heading, lead) if x)
             block.append(Claim(0, part, line, parse_citations(part), context=context))
@@ -225,6 +238,8 @@ def extract_claims(text: str) -> list[Claim]:
         elif m := _HEADING.match(line):
             flush()
             heading, lead = m.group(1).rstrip(" \t#"), ""
+            if cites := parse_citations(heading):
+                claims.append(Claim(0, heading, i + 1, cites, source=True))
         elif line.lstrip().startswith("|"):
             flush()
             rows, start = [], i + 1
@@ -255,7 +270,7 @@ def extract_claims(text: str) -> list[Claim]:
         else:
             if not para:
                 para_line = i + 1
-            para.append(re.sub(r"^\s*>\s?", "", line))
+            para.append(line)
         i += 1
     flush()
     for n, c in enumerate(claims, 1):

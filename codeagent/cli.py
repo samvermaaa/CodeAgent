@@ -6,6 +6,7 @@ import json
 import sys
 from dataclasses import replace
 from pathlib import Path
+from typing import NoReturn
 
 import typer
 from rich.console import Console
@@ -23,7 +24,7 @@ app = typer.Typer(add_completion=False, no_args_is_help=True, rich_markup_mode="
                   help="CodeAgent: ask questions about, and assess, any codebase.")
 console = Console()
 err = Console(stderr=True)
-RepoOpt = typer.Option(".", "--repo", "-r", help="Local path, git URL, or GitHub owner/repo[@ref].")
+RepoOpt = typer.Option(".", "--repo", "-r", help="Local path, git URL, or GitHub owner/repo\\[@ref].")
 
 
 def _settings(embedder: str | None = None, provider: str | None = None, model: str | None = None) -> Settings:
@@ -41,13 +42,21 @@ def _one_of(option: str, value: str, *allowed: str) -> None:
         raise typer.Exit(2)
 
 
+def _missing(extra: str, exc: ImportError) -> NoReturn:
+    err.print(f"[red]Error:[/red] {escape(str(exc))}. Install it with:\n"
+              f'  pip install "codeagent\\[{extra}] @ git+https://github.com/samvermaaa/CodeAgent"', soft_wrap=True)
+    raise typer.Exit(2) from exc
+
+
 def _llm(settings: Settings):
     """The configured model, or a clear message about what is missing."""
     from codeagent.llm import create_llm
 
     try:
         return create_llm(settings)
-    except (ValueError, ImportError) as exc:
+    except ImportError as exc:
+        _missing(settings.llm_provider, exc)
+    except ValueError as exc:
         err.print(f"[red]Error:[/red] {exc}. Set it in the environment or in ~/.config/codeagent/.env.")
         raise typer.Exit(2) from exc
 
@@ -71,7 +80,7 @@ def _load(repo: str, settings: Settings, refresh: bool = False):
 
 
 @app.command()
-def index(source: str = typer.Argument(..., help="Local path, git URL, or owner/repo[@ref]."),
+def index(source: str = typer.Argument(..., help="Local path, git URL, or owner/repo\\[@ref]."),
           refresh: bool = typer.Option(False, "--refresh", help="Re-fetch and re-index (incremental embeddings)."),
           embedder: str | None = typer.Option(None, help="auto | none | local | openai | gemini")) -> None:
     """Index a repository (clones remote repos, honours .gitignore)."""
@@ -243,7 +252,7 @@ def verify(files: list[Path] = typer.Argument(None, help="Text or Markdown files
                                              for n, r in reports.items()))()
         if out:
             out.write_text(body + "\n", encoding="utf-8")
-            err.print(f"[green]Wrote {out}[/green]")
+            err.print(f"[green]Wrote {escape(str(out))}[/green]")
         else:
             sys.stdout.write(body + "\n")
     claims = [c for r in reports.values() for c in r.claims]
@@ -261,11 +270,11 @@ def search(query: str = typer.Argument(...), repo: str = RepoOpt, k: int = typer
     _one_of("--mode", mode, "auto", "bm25", "dense", "hybrid")
     idx = _load(repo, _settings())
     if mode != "auto" and mode not in idx.modes:
-        err.print(f"[red]Error:[/red] --mode {mode} needs an embedder; install codeagent[local] or set EMBEDDER")
+        err.print(f"[red]Error:[/red] --mode {mode} needs an embedder; install codeagent\\[local] or set EMBEDDER")
         raise typer.Exit(2)
     table = Table(show_header=True, header_style="bold")
     for col in ("#", "location", "symbol", "score"):
-        table.add_column(col)
+        table.add_column(col, overflow="fold")
     for i, h in enumerate(idx.search(query, k=k, mode=mode), 1):
         table.add_row(str(i), Text(f"{h.chunk.path}:{h.chunk.start}-{h.chunk.end}"), Text(h.chunk.symbol or h.chunk.kind),
                       f"{h.score:.3f}")
@@ -291,7 +300,7 @@ def assess(repo: str = RepoOpt,
             "sarif": lambda: json.dumps(A.to_sarif(report), indent=2)}[fmt]()
     if out:
         out.write_text(text, encoding="utf-8")
-        err.print(f"[green]Wrote {out}[/green]")
+        err.print(f"[green]Wrote {escape(str(out))}[/green]")
     elif fmt == "md" and sys.stdout.isatty():
         console.print(Markdown(text))
     else:
@@ -339,7 +348,11 @@ def mcp(repo: str | None = typer.Option(None, "--repo", "-r", help="Default repo
     """Run as an MCP server so Claude Code, Cursor, etc. can use CodeAgent's tools."""
     from codeagent.mcp_server import build_server
 
-    build_server(repo).run(transport=transport)
+    try:
+        server = build_server(repo)
+    except ImportError as exc:
+        _missing("mcp", exc)
+    server.run(transport=transport)
 
 
 @app.command()

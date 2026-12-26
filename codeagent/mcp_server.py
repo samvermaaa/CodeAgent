@@ -82,7 +82,9 @@ def build_server(default_repo: str | None = None):
                              "answer, a README, a PR description. Returns supported / contradicted / miscited / unproven "
                              "per statement with the deciding code. Cite code as path:start-end in the text.")
     def verify_answer(text: str, repo: str | None = None) -> str:
-        return _verify(text[:20_000], _index(repo))
+        if len(text) > 20_000:
+            raise ToolError(f"The text has {len(text):,} characters and the limit is 20,000: send it in parts")
+        return _verify(text, _index(repo))
 
     @tool(description="Languages, frameworks, packages, entry points and layout of the repo.")
     def repo_overview(repo: str | None = None) -> str:

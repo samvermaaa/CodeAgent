@@ -149,6 +149,7 @@ def assess(index: RepoIndex, llm: LLMClient | None = None) -> dict:
     test_files = [p for p in files if is_test_path(p)]
     code_files = [p for p in files if p.rsplit(".", 1)[-1] in CODE_EXT]
     names = {p.lower() for p in files}
+    configs = "\n".join(index.read(p) or "" for p in files if p.rsplit("/", 1)[-1] in ("pyproject.toml", "setup.cfg", "tox.ini"))
     hygiene = {
         "readme": any(n.startswith("readme") for n in names),
         "license": any(n.split("/")[-1].startswith(("license", "licence", "copying")) and "/" not in n for n in names),
@@ -157,8 +158,10 @@ def assess(index: RepoIndex, llm: LLMClient | None = None) -> dict:
         "contributing": any(n.split("/")[-1].startswith("contributing") for n in names),
         "lint_config": any(n.split("/")[-1] in (".eslintrc", ".eslintrc.json", ".eslintrc.js", "eslint.config.js",
                                                 "eslint.config.mjs", "ruff.toml", ".flake8", "biome.json",
-                                                ".golangci.yml", "clippy.toml", ".prettierrc") for n in names),
-        "type_checking": any(n.split("/")[-1] in ("tsconfig.json", "mypy.ini", "pyrightconfig.json") for n in names),
+                                                ".golangci.yml", "clippy.toml", ".prettierrc") for n in names)
+        or bool(re.search(r"(?m)^\[(?:tool\.(?:ruff|black|flake8|pylint|isort)|flake8|pylint)\b", configs)),
+        "type_checking": any(n.split("/")[-1] in ("tsconfig.json", "mypy.ini", "pyrightconfig.json") for n in names)
+        or bool(re.search(r"(?m)^\[(?:tool\.(?:mypy|pyright|basedpyright|ty|pyre)|mypy)\b", configs)),
     }
     sev = Counter(f["severity"] for f in findings if not f["in_tests"])
     report = {
