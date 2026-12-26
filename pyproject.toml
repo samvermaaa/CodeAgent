@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "codeagent"
-version = "3.0.0"
-description = "Check whether what an AI answer, README or pull request says about your code is true. Also a cited code question agent. CLI, API, MCP server and GitHub Action."
+version = "3.1.0"
+description = "Check whether what an AI answer, README or pull request says about your code is true. Also answers questions about any repo with cited code. CLI, API, MCP server and GitHub Action."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

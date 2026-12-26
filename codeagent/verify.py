@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 VERDICTS = ("supported", "contradicted", "miscited", "unproven", "unchecked")
 MAX_CLAIMS = 60
 BATCH = 4
+ALONE = 4  # up to this many statements each get a call of their own, as in the benchmark: a verdict in seconds, not all at the end
 WORKERS = 8  # calls to the model at once
 PACK_CHARS = 9_000  # evidence per claim
 SNIPPET_LINES = 120
@@ -656,7 +657,8 @@ class Verifier:
         packs = {c.id: Pack(c, self.index) for c in todo}
         pool = ThreadPoolExecutor(max_workers=WORKERS)
         try:
-            jobs = {pool.submit(self._safely, self._judge, todo[i:i + BATCH], packs, results): True for i in range(0, len(todo), BATCH)}
+            size = 1 if len(todo) <= ALONE else BATCH  # more calls would run into the limits on tokens per minute
+            jobs = {pool.submit(self._safely, self._judge, todo[i:i + size], packs, results): True for i in range(0, len(todo), size)}
             while jobs:
                 for job in wait(jobs, return_when=FIRST_COMPLETED).done:  # shown as they finish
                     first, doubt = jobs.pop(job), []

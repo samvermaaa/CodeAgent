@@ -31,7 +31,7 @@ from codeagent.sources import SourceError, describe
 
 logger = logging.getLogger("codeagent.api")
 app = FastAPI(title="CodeAgent API", version=__version__,
-              description="Agentic RAG over any codebase: index a repo, ask cited questions, assess its health.")
+              description="Check what is said about a codebase against its code, ask cited questions, assess its health.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
                    allow_headers=["Authorization", "Content-Type", "X-LLM-Provider", "X-LLM-Key", "X-LLM-Model"])
 
@@ -63,7 +63,7 @@ _HITS: defaultdict[str, deque] = defaultdict(deque)
 REQUEST_BUDGET_S = 240
 TRUST_PROXY = bool(os.environ.get("VERCEL") or os.environ.get("CODEAGENT_TRUST_PROXY"))
 GRACE_S = 45.0  # how long a run goes on for a page that lost its connection
-PING_S = 5.0  # a stream says something at least this often, or proxies and phones drop it as dead
+PING_S = 2.0  # a stream says something at least this often, or proxies and phones drop it as dead
 VERIFY_BUDGET_S = 190  # hosted functions stop at 300 s
 ASK_VERIFY_BUDGET_S = 150  # the agent itself needs part of that
 RATE_LIMIT, RATE_WINDOW = 30, 600  # shortcut: per-process limiter; use Redis/Upstash when running many instances
@@ -175,7 +175,9 @@ class Turn(BaseModel):
     content: str = Field(..., max_length=12_000)
 
 
-Run = Field(default="", max_length=64, description="A long random id. A new request with the same id rejoins that stream, from its start")
+# two callers who both send "1" would read each other's answers, so short ids are refused
+Run = Field(default="", pattern=r"^$|^[\w-]{16,64}$",
+            description="A random id of 16 to 64 characters. A new request with the same id rejoins that stream, from its start")
 
 
 class AskRequest(BaseModel):

@@ -113,8 +113,18 @@ def test_the_stream_takes_skip_and_run(settings, repo, monkeypatch):
 
     ids = claims()
     assert len(ids) == 3 and claims(skip=ids[:1]) == ids[1:] and claims(skip=ids) == []
-    again = {**body, "run": "one-run"}
+    again = {**body, "run": "one-run-of-many-1"}
     first, asked = client.post("/api/verify/stream", json=again).text, len(judge.asked)
     second = client.post("/api/verify/stream", json=again).text
     assert '"resumed"' in second and second.endswith(first) and len(judge.asked) == asked
-    assert client.post("/api/verify/stream", json={**body, "run": "x" * 65}).status_code == 422
+    for bad in ("1", "x" * 65):  # a short id could be somebody else's too
+        assert client.post("/api/verify/stream", json={**body, "run": bad}).status_code == 422
+
+
+def test_a_few_statements_are_judged_one_by_one(index):
+    judge = Judge("supported")
+    Verifier(index, judge, second_look=False).check(TEXT)
+    assert [len(ids) for ids in judge.asked if ids] and all(len(ids) == 1 for ids in judge.asked)
+    judge.asked.clear()
+    Verifier(index, judge, second_look=False).check(TEXT + "\n\n`login` is async.\n\n`login` raises `ValueError`.")
+    assert max(map(len, judge.asked)) == 4

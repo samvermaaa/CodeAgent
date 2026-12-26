@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 - The site carries on when the connection drops: a returning page rejoins the check that is still running, and if that
   run is gone, only the statements without a verdict are checked again. `/api/ask/stream` and `/api/verify/stream` take
-  `run` (any long random id) and `/api/verify/stream` takes `skip` (ids already settled). Verdicts gain `unfinished`.
+  `run` (a random id of 16 to 64 characters) and `/api/verify/stream` takes `skip` (ids already settled). Verdicts gain `unfinished`.
+- Up to four statements are judged one per call, each verdict shown as soon as it is there.
+- `/api/*/stream` sends a sign of life every two seconds, and the site notices a dead connection after eight.
 - After a rate limit refusal all calls on that key wait together, and one tries first.
 
 ## 3.0.0

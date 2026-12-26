@@ -140,15 +140,16 @@ form.querySelectorAll("[name=mode]").forEach((r) => r.addEventListener("change",
 syncMode(); // the browser may restore the choice after a reload
 
 // Server-sent events of one request. Rejects with `dropped` set when the line went dead, as opposed to a refusal.
-const QUIET_MS = window.CODEAGENT_QUIET_MS || 16000; // the server says something every 5 seconds
+const QUIET_MS = window.CODEAGENT_QUIET_MS || 8000; // the server says something every 2 seconds
+const WAKE_MS = 20000; // before its first word it may still have to start up
 const lost = () => Object.assign(new Error("The connection dropped before the check finished. Try again"), { dropped: true });
 async function events(url, headers, payload, signal, onEvent) {
   const line = new AbortController(), stop = () => line.abort();
   signal.addEventListener("abort", stop);
   let quiet;
-  const alive = () => { clearTimeout(quiet); quiet = setTimeout(stop, QUIET_MS); };
+  const alive = (ms = QUIET_MS) => { clearTimeout(quiet); quiet = setTimeout(stop, ms); };
   try {
-    alive();
+    alive(Math.max(WAKE_MS, QUIET_MS));
     const res = await fetch(url, { method: "POST", headers, signal: line.signal, body: JSON.stringify(payload) });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -213,7 +214,7 @@ form.addEventListener("submit", async (e) => {
   const pending = new Map();
   let calls = 0, summary = "";
   const began = performance.now();
-  const newRun = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("");
+  const newRun = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, "0")).join("");
   let run = newRun(); // the server keeps a run going for a while: the same id gets all of it, also what was missed
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
