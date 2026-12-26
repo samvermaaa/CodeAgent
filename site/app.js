@@ -182,6 +182,7 @@ async function events(url, headers, payload, signal, onEvent) {
   }
 }
 
+const ago = (s) => s < 45 ? "just now" : s < 90 ? "a minute ago" : s < 5400 ? `${Math.round(s / 60)} minutes ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`;
 const LIMIT_MS = 300000; // carry on this long; some networks cut every connection after a minute
 const DEAD_ENDS = 4; // attempts in a row that brought nothing new
 
@@ -212,7 +213,7 @@ form.addEventListener("submit", async (e) => {
   body.replaceChildren();
   setStatus("Fetching and indexing the repo. A first run on a large repo takes a while.");
   const pending = new Map();
-  let calls = 0, summary = "";
+  let calls = 0, summary = "", age = null; // age: seconds since the server really did this check
   const began = performance.now();
   const newRun = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, "0")).join("");
   let run = newRun(); // the server keeps a run going for a while: the same id gets all of it, also what was missed
@@ -221,6 +222,7 @@ form.addEventListener("submit", async (e) => {
 
   const onEvent = (ev) => {
     if (ev.type === "resumed") { trace.replaceChildren(); pending.clear(); verifyRow = null; calls = 0; } // everything comes again
+    else if (ev.type === "remembered") age = ev.age_s;
     else if (ev.type === "status") setStatus(ev.text);
     else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking || answerText ? "Checking each statement. True ones come first; calling one false takes about a minute" : "Thinking"}.`); }
     else if (ev.type === "tool_call") { calls++; meta.textContent = `${calls} tool call${calls > 1 ? "s" : ""}`; pending.set(ev.id, row(ev.name, argText(ev.args), "run")); }
@@ -296,7 +298,7 @@ form.addEventListener("submit", async (e) => {
     complete = true;
     running = false;
     paint();
-    const all = [...claims.values()].map((c) => shown(c, false)), took = [`${((performance.now() - began) / 1000).toFixed(1)} s`, model].filter(Boolean).join(", ");
+    const all = [...claims.values()].map((c) => shown(c, false)), took = [age === null ? `${((performance.now() - began) / 1000).toFixed(1)} s` : `Checked ${ago(age)}`, model].filter(Boolean).join(", ");
     finish(verifyRow, tally(count(all)));
     meta.textContent = checking ? `${all.length} statements` : `${calls} tool calls`;
     setStatus(checking ? (all.length ? `${tally(count(all))}. ${took}` : "No statements about code found in this text.") : `${summary}${took}`);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.2
+
+- The streams answer a request they finished before at once, after a `remembered` event with its age in seconds: same text,
+  commit and model, every statement settled, and not made with a caller's own key.
+- `assess` no longer builds embeddings, which took minutes on a large repo and were never used.
+- `verify --static` checks every statement. It stopped after 60, so a broken reference late in a long README went unnoticed.
+- Markdown link definitions (`[name]: https://...`) are no longer taken for statements.
+
 ## 3.1.1
 
 - Anthropic works out of the box. Its package was an extra, which the hosted demo did not install.

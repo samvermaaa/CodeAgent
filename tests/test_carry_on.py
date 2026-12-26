@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 import threading
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -128,3 +129,28 @@ def test_a_few_statements_are_judged_one_by_one(index):
     judge.asked.clear()
     Verifier(index, judge, second_look=False).check(TEXT + "\n\n`login` is async.\n\n`login` raises `ValueError`.")
     assert max(map(len, judge.asked)) == 4
+
+
+def test_a_finished_check_is_remembered(index, settings, monkeypatch):
+    monkeypatch.setattr(api, "get_settings", lambda: settings)
+    monkeypatch.setattr(index, "source", replace(index.source, url="https://github.com/a/b"))
+    monkeypatch.setattr(index, "source", replace(index.source, commit="abc"))
+    api._DONE.clear()
+    runs = []
+
+    def ask(text="t", verdict="supported", unfinished=False, own=settings):
+        def work():
+            runs.append(text)
+            yield {"type": "report", "report": {"claims": [{"verdict": verdict, "unfinished": unfinished}]}}
+        return [e["type"] for e in api._remembered(index, own, ("verify", text), work)]
+
+    assert ask() == ["report"] and ask() == ["remembered", "report"] and runs == ["t"]
+    assert ask("other") == ["report"]
+    for bad in ({"verdict": "unchecked"}, {"unfinished": True}):
+        assert ask("bad", **bad) == ask("bad", **bad) == ["report"]
+    visitor = settings.with_llm("openai", "their-key", "")
+    assert ask(own=visitor) == ["report"]  # neither served from nor added to what is remembered
+    monkeypatch.setattr(index, "source", replace(index.source, commit="def"))
+    assert ask() == ["report"]  # the code may have changed
+    monkeypatch.setattr(index, "source", replace(index.source, url=None))
+    assert ask("local") == ask("local") == ["report"]  # a folder can change without a commit

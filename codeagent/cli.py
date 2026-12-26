@@ -290,7 +290,7 @@ def assess(repo: str = RepoOpt,
     from codeagent import assess as A
 
     _one_of("--format", fmt, "md", "json", "sarif")
-    s = _settings()
+    s = _settings("none")  # the report reads the code; it never searches by meaning
     idx = _load(repo, s)
     llm = None
     if summary:

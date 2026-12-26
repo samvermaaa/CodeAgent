@@ -650,7 +650,7 @@ class Verifier:
             elif old is not None:
                 results[c.id] = ClaimResult(**{**old.to_dict(), "id": c.id, "line": c.line})
                 yield {"type": "verdict", "claim": results[c.id].to_dict()}
-            elif len(todo) < MAX_CLAIMS:
+            elif self.llm is None or len(todo) < MAX_CLAIMS:  # the limit saves model calls; without a model all are checked
                 todo.append(c)
             else:
                 results[c.id] = ClaimResult(c.id, c.text, c.line, "unchecked", f"Over the limit of {MAX_CLAIMS} claims per text")

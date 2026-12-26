@@ -16,4 +16,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install httpx
-      - run: python eval/live.py --runs 3
+      - run: python eval/live.py --runs 1

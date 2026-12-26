@@ -55,6 +55,7 @@ async def _local_only(request: Request, call_next):
 # ------------------------------------------------------------------------------- shared state
 _CACHE: OrderedDict[str, RepoIndex] = OrderedDict()
 _RUNS: OrderedDict[str, _Run] = OrderedDict()  # streams that a page may rejoin after its connection dropped
+_DONE: OrderedDict[tuple, tuple[float, list[dict]]] = OrderedDict()  # finished checks, to answer the same request again
 _WARMING: list[str] = []  # evicted, but still being read into memory for a running request
 _CACHE_MAX = 6
 _LOCK = threading.Lock()
@@ -266,8 +267,12 @@ def verify_stream(body: VerifyStreamRequest, settings: Settings = Depends(llm_se
         yield {"type": "status", "text": "Indexing repository…"}
         idx = _index(body.source, get_settings())
         yield {"type": "repo", "repo": idx.summary()}
-        for ev in Verifier(idx, llm, budget_s=VERIFY_BUDGET_S).stream(body.text, body.skip):
-            yield {k: v for k, v in ev.items() if not k.startswith("_")}
+
+        def check():
+            for ev in Verifier(idx, llm, budget_s=VERIFY_BUDGET_S).stream(body.text, body.skip):
+                yield {k: v for k, v in ev.items() if not k.startswith("_")}
+
+        yield from _remembered(idx, settings, ("verify", body.text, *body.skip), check)
         yield {"type": "done"}
 
     return _stream(events, llm, body.run)
@@ -284,10 +289,41 @@ def ask_stream(body: AskRequest, settings: Settings = Depends(llm_settings)) -> 
         yield {"type": "status", "text": "Indexing repository…"}
         idx = _index(body.source, get_settings())
         yield {"type": "repo", "repo": idx.summary()}
-        yield from stream_agent(body.question, idx, llm, body.max_steps, [t.model_dump() for t in body.history],
-                                verify=body.verify, verify_budget_s=ASK_VERIFY_BUDGET_S)
+        history = [t.model_dump() for t in body.history]
+        yield from _remembered(idx, settings, ("ask", body.question, body.max_steps, body.verify, json.dumps(history)),
+                               lambda: stream_agent(body.question, idx, llm, body.max_steps, history,
+                                                    verify=body.verify, verify_budget_s=ASK_VERIFY_BUDGET_S))
 
     return _stream(events, llm, body.run)
+
+
+def _remembered(idx: RepoIndex, settings: Settings, asked: tuple, work):
+    """The events of `work()`, or those of an earlier run for the same request, commit and model, after a `remembered`
+    event with its age. Kept only when every statement was settled, and never for a caller's own key.
+
+    shortcut: per process, gone when the server restarts; use a shared store when that matters."""
+    src = idx.source
+    key = (src.name, src.commit, settings.llm_provider, settings.model, *asked)
+    keep = bool(src.url and src.commit) and settings is get_settings()
+    with _LOCK:
+        hit = _DONE.get(key) if keep else None
+        if hit:
+            _DONE.move_to_end(key)
+    if hit:
+        yield {"type": "remembered", "age_s": round(time.time() - hit[0])}
+        yield from hit[1]
+        return
+    events = []
+    for ev in work():
+        events.append(ev)
+        yield ev
+    last = events[-1] if events else {}
+    claims = (last.get("report") or last.get("check") or {}).get("claims")
+    if keep and claims and not any(c["unfinished"] or c["verdict"] == "unchecked" for c in claims):
+        with _LOCK:
+            _DONE[key] = (time.time(), events)
+            while len(_DONE) > 128:
+                _DONE.popitem(last=False)
 
 
 class _Run:

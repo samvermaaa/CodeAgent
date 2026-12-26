@@ -53,7 +53,7 @@ the evidence and the rules to the assistant's own model. The other tools are `se
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: samvermaaa/CodeAgent@v3.1.1
+- uses: samvermaaa/CodeAgent@v3.1.2
   with:
     files: |
       README.md
@@ -180,7 +180,7 @@ curl -N localhost:8000/api/ask/stream -H "Content-Type: application/json" \
 | `POST /api/search` | Retrieval only (`bm25`, `dense`, `hybrid` or `auto`) |
 | `POST /api/verify` | Check the statements in `text`; `/api/verify/stream` sends each verdict as it is ready |
 | `POST /api/ask` | Full answer with citations, usage and latency |
-| `POST /api/ask/stream` | The same as server-sent events: `repo`, `thought`, `tool_call`, `tool_result`, `answer`, `claims`, `verdict`, `done` |
+| `POST /api/ask/stream` | The same as server-sent events: `repo`, `thought`, `tool_call`, `tool_result`, `answer`, `claims`, `verdict`, `done`; `remembered` first when the same request was answered before |
 | `POST /api/assess` | Static report as JSON, Markdown or SARIF |
 | `GET /api/file` | Lines of one indexed file |
 

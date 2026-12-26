@@ -19,6 +19,7 @@ _URL = re.compile(r"https?://\S+")
 _FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
 _ITEM = re.compile(r"^(\s*)(?:[-*+•]|\d+[.)])\s+(.*)$")
+_LINK_TARGET = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*\S+(?:\s+[\"'(].*)?$")  # [ky]: https://github.com/sindresorhus/ky
 _QUOTED = re.compile(r"^(?:\s{0,3}>\s?)+")
 _ABBREV = re.compile(r"\b(e\.g|i\.e|etc(?!\.\s+[A-Z`])|vs|cf|approx|no|fig|incl)\.", re.IGNORECASE)
 _SENTENCE = re.compile(r"(?<=[.!?;])[)*_\"']*\s+(?=\S)|(?<=[。！？।])\s*(?=\S)")
@@ -235,6 +236,8 @@ def extract_claims(text: str) -> list[Claim]:
                 i += 1
         elif line.lstrip().startswith(("[![", "![", "<")) and not para:
             pass  # comments, badges, images, raw HTML
+        elif not para and _LINK_TARGET.match(line) and not parse_citations(line):
+            pass
         elif m := _HEADING.match(line):
             flush()
             heading, lead = m.group(1).rstrip(" \t#"), ""

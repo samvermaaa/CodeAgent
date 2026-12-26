@@ -191,3 +191,18 @@ def test_evidence_follows_a_name_to_its_default(repo, settings):
                                        ("x: 3,", True), ("if x == 1", False), ("x => 1", False), ("f(x)", False), ("a <= x", False)])
 def test_lines_that_set_a_value(line, yes):
     assert V._sets("x", line) is yes
+
+
+def test_without_a_model_long_texts_are_checked_to_the_end(index):
+    from codeagent.verify import MAX_CLAIMS, Verifier
+
+    text = "\n\n".join(["`login` is a function."] * (MAX_CLAIMS + 5) + ["`login` calls `sleep` (`src/nowhere.py:3`)."])
+    assert [c.verdict for c in Verifier(index, None).check(text).claims][-1] == "miscited"
+
+
+def test_link_definitions_are_no_statements():
+    from codeagent.claims import extract_claims
+
+    text = "Ky retries twice.\n\n[ky]: https://github.com/sindresorhus/ky\n[ci]: https://img.shields.io/x?color=gray&label \"CI status\"\n"
+    assert [c.text for c in extract_claims(text)] == ["Ky retries twice."]
+    assert len(extract_claims("[Note]: the retry limit is 3.")) == 1
