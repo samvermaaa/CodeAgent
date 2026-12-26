@@ -101,15 +101,21 @@ repoIn.addEventListener("input", () => {
 
 // Verdicts: one row per statement, with the deciding code. A later verdict for the same id replaces the first.
 const WORD = { supported: "Shown by the code", contradicted: "Contradicted by the code", miscited: "True, wrong lines cited",
-  unproven: "Not settled by the code found", unchecked: "Not checked", pending: "Checking" };
-const RANK = ["contradicted", "miscited", "unproven", "unchecked", "pending", "supported"];
+  unproven: "Not settled by the code found", unchecked: "Not checked", pending: "Checking", doubted: "Taking a second look" };
+const RANK = ["contradicted", "miscited", "unproven", "unchecked", "doubted", "pending", "supported"];
 const plain = (t) => marks(t.replace(/\s+/g, " "));
+
+// Nothing is called wrong before the second look is over.
+const isOpen = (c) => c.verdict === "pending" || c.unfinished;
+const shown = (c, running) => !c.unfinished ? c
+  : running ? { ...c, verdict: c.verdict === "unchecked" ? "pending" : "doubted", reason: "", correction: "", evidence: null }
+  : c.verdict === "contradicted" ? { ...c, verdict: "unproven", reason: `Doubted, but the second look did not finish: ${c.reason}`, correction: "" } : c;
 
 function claimRow(c) {
   const ev = c.evidence, at = ev && `${ev.path}:${ev.start}${ev.end > ev.start ? "-" + ev.end : ""}`;
   const link = !ev ? "" : ev.url ? `<a class="cite" href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(at)}</a>` : `<span class="cite">${esc(at)}</span>`;
   const why = c.verdict === "supported" ? "" : plain(c.correction || c.reason || "");
-  return `<li class="claim is-${esc(c.verdict)}"><b class="claim__v">${WORD[c.verdict] || esc(c.verdict)}</b>` +
+  return `<li class="claim is-${esc(c.verdict === "doubted" ? "pending" : c.verdict)}"><b class="claim__v">${WORD[c.verdict] || esc(c.verdict)}</b>` +
     `${/^\s*\|/.test(c.text) ? table(c.text.trim().split("\n"), plain) : `<p>${plain(c.text)}</p>`}${why || link ? `<p class="claim__why">${why} ${link}</p>` : ""}</li>`;
 }
 
@@ -118,6 +124,7 @@ function claimList(claims) {
   return `<ul class="claims">${sorted.map(claimRow).join("")}</ul>`;
 }
 
+const count = (claims) => claims.reduce((n, c) => ({ ...n, [c.verdict]: (n[c.verdict] || 0) + 1 }), {});
 const tally = (counts) => Object.entries(counts).filter(([, n]) => n).map(([v, n]) => `${n} ${v}`).join(", ") || "nothing to check";
 
 const goBtn = form.querySelector(".ask__go");
@@ -132,6 +139,51 @@ function syncMode() {
 form.querySelectorAll("[name=mode]").forEach((r) => r.addEventListener("change", syncMode));
 syncMode(); // the browser may restore the choice after a reload
 
+// Server-sent events of one request. Rejects with `dropped` set when the line went dead, as opposed to a refusal.
+const QUIET_MS = window.CODEAGENT_QUIET_MS || 16000; // the server says something every 5 seconds
+const lost = () => Object.assign(new Error("The connection dropped before the check finished. Try again"), { dropped: true });
+async function events(url, headers, payload, signal, onEvent) {
+  const line = new AbortController(), stop = () => line.abort();
+  signal.addEventListener("abort", stop);
+  let quiet;
+  const alive = () => { clearTimeout(quiet); quiet = setTimeout(stop, QUIET_MS); };
+  try {
+    alive();
+    const res = await fetch(url, { method: "POST", headers, signal: line.signal, body: JSON.stringify(payload) });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(err.detail?.[0]?.msg || err.detail || `The server answered ${res.status}`), { refused: true });
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw lost();
+      alive();
+      buf += dec.decode(value, { stream: true });
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const text = buf.slice(0, cut).trim(); buf = buf.slice(cut + 2);
+        if (!text.startsWith("data:")) continue;
+        const ev = JSON.parse(text.slice(5));
+        if (ev.type === "error") throw Object.assign(new Error(ev.message), { refused: true });
+        onEvent(ev);
+        if (ev.type === "done") return;
+      }
+    }
+  } catch (err) {
+    if (signal.aborted) throw Object.assign(new Error("replaced"), { name: "AbortError" });
+    throw err.refused || err instanceof SyntaxError ? err : lost();
+  } finally {
+    clearTimeout(quiet);
+    signal.removeEventListener("abort", stop);
+    line.abort();
+  }
+}
+
+const LIMIT_MS = 300000; // carry on this long; some networks cut every connection after a minute
+const DEAD_ENDS = 4; // attempts in a row that brought nothing new
+
 let controller;
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -142,8 +194,12 @@ form.addEventListener("submit", async (e) => {
   const repo = fd.get("repo").trim(), question = fd.get("q").trim(), text = fd.get("text").trim();
   if (!repo || !(checking ? text : question)) return;
   const claims = new Map();
-  let answerHtml = "", verifyRow = null;
-  const paint = () => { body.innerHTML = answerHtml + (claims.size ? (checking ? "" : "<h3>Checked against the code</h3>") + claimList(claims.values()) : ""); };
+  const dropped = new Set(); // ids of lines that turned out to be no statement about the code
+  let answerHtml = "", answerText = "", verifyRow = null, running = true, model = "";
+  const paint = () => {
+    const now = [...claims.values()].map((c) => shown(c, running));
+    body.innerHTML = answerHtml + (now.length ? (checking ? "" : "<h3>Checked against the code</h3>") + claimList(now) : "");
+  };
   const headers = { "Content-Type": "application/json" };
   if (fd.get("key") && !fd.get("provider")) { setStatus("Choose the provider your key belongs to.", true); return; }
   if (fd.get("provider") && !fd.get("key")) { setStatus("Paste the key for the provider you chose, or set it back.", true); return; }
@@ -155,91 +211,108 @@ form.addEventListener("submit", async (e) => {
   body.replaceChildren();
   setStatus("Fetching and indexing the repo. A first run on a large repo takes a while.");
   const pending = new Map();
-  let calls = 0, finished = false;
+  let calls = 0, summary = "";
+  const began = performance.now();
+  const newRun = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("");
+  let run = newRun(); // the server keeps a run going for a while: the same id gets all of it, also what was missed
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
 
+  const onEvent = (ev) => {
+    if (ev.type === "resumed") { trace.replaceChildren(); pending.clear(); verifyRow = null; calls = 0; } // everything comes again
+    else if (ev.type === "status") setStatus(ev.text);
+    else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking || answerText ? "Finding the code behind each statement" : "Thinking"}.`); }
+    else if (ev.type === "tool_call") { calls++; meta.textContent = `${calls} tool call${calls > 1 ? "s" : ""}`; pending.set(ev.id, row(ev.name, argText(ev.args), "run")); }
+    else if (ev.type === "tool_result") {
+      const li = pending.get(ev.id);
+      if (li) { li.querySelector(".ui-win__sub").textContent = ev.summary || ""; const st = li.querySelector(".ui-win__st"); st.textContent = ev.ok ? "Done" : "Failed"; st.classList.toggle("is-done", ev.ok); }
+    } else if (ev.type === "answer") {
+      answerText = ev.text || "";
+      answerHtml = render(answerText, ev.citations || []);
+      claims.clear(); dropped.clear();
+      paint();
+      if (ev.repaired) row("repair", "rewrote the statements the code contradicts", "done");
+    } else if (ev.type === "claims") {
+      finish(verifyRow, "checked the draft"); // a corrected answer is checked again
+      ev.claims.forEach((c) => claims.set(c.id, { ...c, verdict: "pending" }));
+      verifyRow = row("verify", `${ev.claims.length} statement${ev.claims.length === 1 ? "" : "s"} against the code`, "run");
+      if (!checking) setStatus("Draft answer. Checking each statement against the code.");
+      paint();
+    } else if (ev.type === "verdict") {
+      claims.set(ev.claim.id, ev.claim);
+      paint();
+    } else if (ev.type === "dropped") {
+      claims.delete(ev.id); dropped.add(ev.id);
+      paint();
+    } else if (ev.type === "report") {
+      ev.report.claims.forEach((c) => claims.set(c.id, c));
+      model = ev.report.model;
+      paint();
+    } else if (ev.type === "done" && ev.answer !== undefined) {
+      answerText = ev.answer || "";
+      answerHtml = render(answerText, ev.citations || []);
+      claims.clear();
+      (ev.check?.claims || []).forEach((c) => claims.set(c.id, c));
+      model = ev.model;
+      paint();
+      summary = `${ev.repaired ? "Corrected after the check. " : ""}${calls} tool calls, ${ev.llm_calls} LLM calls, `;
+    }
+  };
+
+  let complete = false, most = 0, late = 0;
   try {
-    const res = await fetch(`${API}/api/${checking ? "verify" : "ask"}/stream`, { method: "POST", headers, signal: controller.signal,
-      body: JSON.stringify(checking ? { source: repo, text } : { source: repo, question, max_steps: 8 }) });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail?.[0]?.msg || err.detail || `The server answered ${res.status}`);
-    }
-    const reader = res.body.getReader(), dec = new TextDecoder();
-    let buf = "";
-    while (!finished) {
-      // the server says something every 10 seconds, so two minutes of silence mean the line is dead
-      let quiet;
-      const { value, done } = await Promise.race([reader.read(), new Promise((_, no) => { quiet = setTimeout(() => no(new TypeError("silent")), 120000); })])
-        .finally(() => clearTimeout(quiet));
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let cut;
-      while ((cut = buf.indexOf("\n\n")) >= 0) {
-        const line = buf.slice(0, cut).trim(); buf = buf.slice(cut + 2);
-        if (!line.startsWith("data:")) continue;
-        const ev = JSON.parse(line.slice(5));
-        if (ev.type === "done") finished = true;
-        if (ev.type === "status") setStatus(ev.text);
-        else if (ev.type === "repo") { const r = ev.repo; setStatus(`Indexed ${r.files} files and ${r.symbols} symbols. ${checking ? "Finding the code behind each statement" : "Thinking"}.`); }
-        else if (ev.type === "tool_call") { calls++; meta.textContent = `${calls} tool call${calls > 1 ? "s" : ""}`; pending.set(ev.id, row(ev.name, argText(ev.args), "run")); }
-        else if (ev.type === "tool_result") {
-          const li = pending.get(ev.id);
-          if (li) { li.querySelector(".ui-win__sub").textContent = ev.summary || ""; const st = li.querySelector(".ui-win__st"); st.textContent = ev.ok ? "Done" : "Failed"; st.classList.toggle("is-done", ev.ok); }
-        } else if (ev.type === "answer") {
-          answerHtml = render(ev.text || "", ev.citations || []);
-          claims.clear();
-          paint();
-          if (ev.repaired) row("repair", "rewrote the statements the code contradicts", "done");
-        } else if (ev.type === "claims") {
-          claims.clear();
-          finish(verifyRow, "checked the draft"); // a corrected answer is checked again
-          ev.claims.forEach((c) => claims.set(c.id, { ...c, verdict: "pending" }));
-          verifyRow = row("verify", `${ev.claims.length} statement${ev.claims.length === 1 ? "" : "s"} against the code`, "run");
-          if (!checking) setStatus("Draft answer. Checking each statement against the code.");
-          paint();
-        } else if (ev.type === "verdict") {
-          claims.set(ev.claim.id, ev.claim);
-          paint();
-        } else if (ev.type === "dropped") {
-          claims.delete(ev.id);
-          paint();
-        } else if (ev.type === "report") {
-          const r = ev.report;
-          claims.clear();
-          r.claims.forEach((c) => claims.set(c.id, c));
-          paint();
-          finish(verifyRow, tally(r.counts));
-          meta.textContent = `${r.claims.length} statements`;
-          setStatus(r.claims.length ? `${tally(r.counts)}. ${(r.latency_ms / 1000).toFixed(1)} s, ${r.model}` : "No statements about code found in this text.");
-        } else if (ev.type === "done" && !checking) {
-          const cs = ev.citations || [];
-          answerHtml = render(ev.answer || "", cs);
-          claims.clear();
-          (ev.check?.claims || []).forEach((c) => claims.set(c.id, c));
-          paint();
-          if (ev.check) finish(verifyRow, tally(ev.check.counts));
-          setStatus(`${ev.repaired ? "Corrected after the check. " : ""}${calls} tool calls, ${ev.llm_calls} LLM calls, ${(ev.latency_ms / 1000).toFixed(1)} s, ${ev.model}`);
-          meta.textContent = `${calls} tool calls`;
-        } else if (ev.type === "error") throw new Error(ev.message);
+    for (let turn = 1, idle = 0; ; turn++) {
+      let cut = null, news = 0;
+      // once the statements are known, only the ones still open are asked for again
+      const text2 = checking ? text : answerText, known = claims.size + dropped.size > 0;
+      const skip = [...claims.values()].filter((c) => !isOpen(c)).map((c) => c.id).concat([...dropped]);
+      const carryOn = turn > 1 && known;
+      const [path, payload] = checking || carryOn ? ["verify", { source: repo, text: text2, run, skip: carryOn ? skip : [] }]
+        : ["ask", { source: repo, question, max_steps: 8, run }];
+      try {
+        await events(`${API}/api/${path}/stream`, headers, payload, mine.signal, (ev) => { if (ev.type !== "resumed") news++; onEvent(ev); });
+      } catch (err) {
+        if (!err.dropped) throw err;
+        cut = err;
       }
+      const seen = claims.size + dropped.size > 0, open = [...claims.values()].filter(isOpen).length;
+      if (seen ? !open : !cut) break;
+      idle = news > most ? 0 : idle + 1; // a rejoined run sends everything again, so only more than before is new
+      most = Math.max(most, news);
+      if (idle === DEAD_ENDS || performance.now() - began > LIMIT_MS || (!cut && ++late === 3)) {
+        if (!cut) break;
+        throw seen && open < claims.size ? new Error(`The connection kept dropping. ${claims.size - open} of ${claims.size} statements were checked`) : cut;
+      }
+      const left = `${open} statement${open === 1 ? "" : "s"} left`;
+      finish(verifyRow, seen ? left : "connection dropped");
+      verifyRow = null;
+      trace.querySelectorAll(".ui-win__st:not(.is-done)").forEach((st) => { if (st.textContent === "Running") st.textContent = "Stopped"; });
+      setStatus(`${cut ? "The connection dropped. " : "The server ran out of time. "}${seen ? `Carrying on with the ${left}.` : "Reconnecting."}`);
+      if (cut) await new Promise((ok) => setTimeout(ok, 1000 * (idle + 1)));
+      else run = newRun();
+      if (mine.signal.aborted) return;
     }
-    if (!finished) throw new Error("The connection closed before the answer was complete");
+    complete = true;
+    running = false;
+    paint();
+    const all = [...claims.values()].map((c) => shown(c, false)), took = [`${((performance.now() - began) / 1000).toFixed(1)} s`, model].filter(Boolean).join(", ");
+    finish(verifyRow, tally(count(all)));
+    meta.textContent = checking ? `${all.length} statements` : `${calls} tool calls`;
+    setStatus(checking ? (all.length ? `${tally(count(all))}. ${took}` : "No statements about code found in this text.") : `${summary}${took}`);
   } catch (err) {
     if (err.name !== "AbortError") {
-      if (err instanceof TypeError) err = new Error("The connection dropped before the check finished. Try again"); // fetch says only "network error"
       const hint = /not found|private/i.test(err.message) ? " Check the repo name." : /quota|LLM|model|429/i.test(err.message) ? " You can add your own model key." : "";
       setStatus(`${String(err.message).replace(/[.\s]+$/, "")}.${hint}`, true);
     }
   } finally {
-    if (!finished && !mine.signal.aborted) {
-      mine.abort(); // stop a reader that still waits
+    if (!complete && !mine.signal.aborted) {
+      mine.abort();
+      running = false;
       trace.querySelectorAll(".ui-win__st:not(.is-done)").forEach((st) => { if (st.textContent === "Running") st.textContent = "Stopped"; });
       claims.forEach((c) => { if (c.verdict === "pending") c.verdict = "unchecked"; });
       if (claims.size) paint();
       meta.textContent = "Stopped";
     }
-    button.disabled = false;
+    if (controller === mine) button.disabled = false;
   }
 });

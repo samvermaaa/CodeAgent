@@ -17,7 +17,7 @@ def create_llm(settings: Settings) -> LLMClient:
     if provider == "openai":
         from codeagent.llm.openai_client import OpenAIClient
 
-        return OpenAIClient(settings.openai_api_key, settings.model, settings.openai_base_url)
+        return OpenAIClient(settings.openai_api_key, settings.model, settings.openai_base_url, settings.check_params)
     if provider == "anthropic":
         from codeagent.llm.anthropic_client import AnthropicClient
 

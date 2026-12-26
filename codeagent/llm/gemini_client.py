@@ -18,7 +18,7 @@ class GeminiClient(LLMClient):
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for LLM_PROVIDER=gemini")
         self._client = genai.Client(api_key=api_key)
-        self.model = model
+        self.model, self.account = model, api_key
 
     def _contents(self, messages: list[dict[str, Any]]):
         from google.genai import types

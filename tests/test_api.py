@@ -95,7 +95,7 @@ def test_a_quiet_stream_is_kept_alive(client, repo, monkeypatch):
         yield {"type": "done", "answer": "ok"}
 
     monkeypatch.setattr(api, "PING_S", 0.1)
-    monkeypatch.setattr(api, "_llm", lambda s: object())
+    monkeypatch.setattr(api, "_llm", lambda s: ScriptedLLM([]))
     monkeypatch.setattr(agent, "stream_agent", slow)
     r = client.post("/api/ask/stream", json={"source": str(repo), "question": "Where is login?"})
     assert ": still working" in r.text and '"type": "done"' in r.text

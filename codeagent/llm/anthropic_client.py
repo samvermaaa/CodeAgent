@@ -41,7 +41,7 @@ class AnthropicClient(LLMClient):
         if not api_key:
             raise ValueError("ANTHROPIC_API_KEY is required for LLM_PROVIDER=anthropic")
         self._client = anthropic.Anthropic(api_key=api_key, max_retries=0)
-        self.model = model
+        self.model, self.account = model, api_key
 
     def _chat(self, messages, tools):
         from codeagent.tools import SCHEMAS

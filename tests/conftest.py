@@ -11,10 +11,17 @@ import pytest
 from codeagent.config import Settings
 from codeagent.embeddings import Embedder
 from codeagent.index import RepoIndex, build_index
+from codeagent.llm.base import gate_for
 from codeagent.sources import open_source
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_repo"
 FAKE_AWS = "AKIA" + "Q" * 16  # built at runtime so the repo itself never contains a key-shaped string
+
+
+@pytest.fixture(autouse=True)
+def _open_gates():
+    """A refusal in one test must not make the next one wait."""
+    gate_for.cache_clear()
 
 
 class HashEmbedder(Embedder):

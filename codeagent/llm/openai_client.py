@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any
 
@@ -27,17 +28,29 @@ def to_openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 class OpenAIClient(LLMClient):
     provider = "openai"
 
-    def __init__(self, api_key: str, model: str, base_url: str | None = None) -> None:
+    def __init__(self, api_key: str, model: str, base_url: str | None = None,
+                 check_params: dict[str, Any] | None = None) -> None:
         from openai import OpenAI
 
         if not api_key:
             raise ValueError("OPENAI_API_KEY is required for LLM_PROVIDER=openai")
         self._client = OpenAI(api_key=api_key, base_url=base_url, max_retries=0)
-        self.model = model
+        self.model, self.account = model, api_key
+        self._check_params, self._extra = check_params or {}, {}
+
+    def for_checking(self) -> OpenAIClient:
+        if not self._check_params:
+            return self
+        other = copy.copy(self)
+        other._extra = self._check_params
+        other.call_timeout = 45.0  # these answers take seconds: a call that hangs should not hold its statements for 90
+        return other
 
     def _chat(self, messages, tools):
         kwargs: dict[str, Any] = {"model": self.model, "messages": to_openai_messages(messages),
                                   "timeout": self.timeout()}
+        if self._extra:
+            kwargs["extra_body"] = self._extra
         if tools:
             kwargs["tools"] = [{"type": "function", "function": t} for t in tools]
         resp = self._client.chat.completions.create(**kwargs)
