@@ -1,0 +1,15 @@
+name: Bug
+description: Something crashes or does the wrong thing
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: What you ran, render: shell }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: What happened, and what you expected }
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes: { label: Versions, placeholder: "CodeAgent 3.0.0, Python 3.12, Windows 11" }

@@ -1,0 +1,23 @@
+name: Wrong verdict
+description: A true statement was flagged, or a false one passed
+labels: [wrong-verdict]
+body:
+  - type: input
+    id: repo
+    attributes: { label: Repository and commit, placeholder: "spf13/cobra@adbc881" }
+    validations: { required: true }
+  - type: textarea
+    id: statement
+    attributes: { label: The statement you checked }
+    validations: { required: true }
+  - type: textarea
+    id: verdict
+    attributes: { label: What CodeAgent said, description: The verdict and its reason }
+    validations: { required: true }
+  - type: textarea
+    id: truth
+    attributes: { label: What the code does, description: "Point at the lines: path:start-end" }
+    validations: { required: true }
+  - type: input
+    id: model
+    attributes: { label: Model }

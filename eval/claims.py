@@ -52,7 +52,7 @@ def main() -> None:
     partial = RESULTS_DIR / f"_{args.out}.partial.jsonl"
     RESULTS_DIR.mkdir(exist_ok=True)
     kept = [json.loads(x) for x in partial.read_text(encoding="utf-8").splitlines()] if args.resume and partial.exists() else []
-    done = {r["id"]: r for r in kept if not NO_ANSWER.search(r["reason"])}
+    done = {r["id"]: r for r in kept if not (r["verdict"] == "unchecked" and NO_ANSWER.search(r["reason"]))}
     if not args.resume:
         partial.unlink(missing_ok=True)
     lock = threading.Lock()

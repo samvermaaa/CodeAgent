@@ -328,32 +328,30 @@
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-6">
-          <h2 id="bench-h">The retrieval benchmark, 50 labelled questions</h2>
-          <p class="t-lead">Questions written by hand for three pinned repos in Python, TypeScript and Go. A hit means the file that holds the answer comes back. Version 1 could not index TypeScript or Go at all.</p>
-          <p class="t-small muted">Reproduce with <code>python -m eval.retrieval</code>. Repos: founderos, sindresorhus/ky, spf13/cobra.</p>
+          <h2 id="bench-h">120 labelled statements, half of them false</h2>
+          <p class="t-lead">The live checker caught 33 of 40 false statements about two repos it was not tuned on, let 2 through as true, and called no true statement false. The rest it left as unproven.</p>
+          <p class="t-small muted">Held-out repos: spf13/cobra and sindresorhus/ky. Model: NVIDIA Nemotron 3.5 Super. A statement takes 25 seconds at the median. Reproduce with <code>python -m eval.claims</code>.</p>
           <div class="agent-bench">
-            <p class="bench__title">The live agent end to end, same 50 questions, NVIDIA Nemotron 3.5 Super</p>
+            <p class="bench__title">Finding the right file, 50 questions, keyword and embedding search combined</p>
             <ul class="facts">
-              <li><b>0.94</b> of answers cite a file that holds the answer</li>
-              <li><b>0.97</b> of citations exist in the repo and cover lines the agent read</li>
-              <li><b>3.2</b> tool rounds and <b>16 s</b> median per answer</li>
+              <li><b>0.96</b> of answers are in the first five results</li>
+              <li><b>0.80</b> mean reciprocal rank, against 0.24 for version 1</li>
             </ul>
-            <p class="t-small muted">46 answered; 4 lost to network errors on the test machine. Reproduce with <code>python -m eval.agent --api</code>.</p>
+            <p class="t-small muted">This demo runs keyword search alone, which scores 0.61. Reproduce with <code>python -m eval.retrieval</code>.</p>
           </div>
         </div>
-        <div class="span-6 start-7 bench" role="img" aria-label="Mean reciprocal rank at 10: version 1 0.24, keyword search 0.61, embeddings 0.78, hybrid 0.80">
-          <p class="bench__title">Mean reciprocal rank at 10, higher is better</p>
-          <div class="bench__row"><span>Version 1, embeddings only</span><i style="--v:.24"></i><b>0.24</b></div>
-          <div class="bench__row"><span>Keyword search (BM25)</span><i style="--v:.61"></i><b>0.61</b></div>
-          <div class="bench__row"><span>Embeddings (MiniLM)</span><i style="--v:.78"></i><b>0.78</b></div>
-          <div class="bench__row is-best"><span>Hybrid, source-first</span><i style="--v:.80"></i><b>0.80</b></div>
+        <div class="span-6 start-7 bench" role="img" aria-label="Held-out statements: 38 of 40 true ones confirmed, 33 of 40 false ones caught, 2 of 40 false ones passed as true, 0 of 40 true ones called false">
+          <p class="bench__title">Held-out statements, out of 40</p>
+          <div class="bench__row is-best"><span>True, and confirmed</span><i style="--v:.95"></i><b>38</b></div>
+          <div class="bench__row is-best"><span>False, and caught</span><i style="--v:.825"></i><b>33</b></div>
+          <div class="bench__row"><span>False, but passed as true</span><i style="--v:.05"></i><b>2</b></div>
+          <div class="bench__row"><span>True, but called false</span><i style="--v:0"></i><b>0</b></div>
           <table class="bench__table">
-            <thead><tr><th scope="col">Repo</th><th scope="col">Version 1</th><th scope="col">Hybrid</th><th scope="col">Hit@5</th></tr></thead>
+            <thead><tr><th scope="col">Repo</th><th scope="col">False caught</th><th scope="col">Passed as true</th><th scope="col">True confirmed</th></tr></thead>
             <tbody>
-              <tr><th scope="row">spf13/cobra, Go</th><td>0.00</td><td>0.92</td><td>1.00</td></tr>
-              <tr><th scope="row">founderos, Python</th><td>0.60</td><td>0.81</td><td>0.95</td></tr>
-              <tr><th scope="row">sindresorhus/ky, TypeScript</th><td>0.00</td><td>0.66</td><td>0.93</td></tr>
-              <tr><th scope="row">All 50 questions</th><td>0.24</td><td>0.80</td><td>0.96</td></tr>
+              <tr><th scope="row">spf13/cobra, Go</th><td>18 of 20</td><td>1 of 20</td><td>18 of 20</td></tr>
+              <tr><th scope="row">sindresorhus/ky, TypeScript</th><td>15 of 20</td><td>1 of 20</td><td>20 of 20</td></tr>
+              <tr><th scope="row">founderos, Python (tuned on)</th><td>20 of 20</td><td>0 of 20</td><td>19 of 20</td></tr>
             </tbody>
           </table>
         </div>

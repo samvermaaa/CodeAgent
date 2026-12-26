@@ -151,3 +151,4 @@ main > :is(section, .section):not(.hero, .section--hero) > :is(.wrap, .container
 .answer__body table { display: block; overflow-x: auto; margin: 0 0 12px; border-collapse: collapse; font-size: 14px; }
 .answer__body :is(th, td) { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--u-line); text-align: left; vertical-align: top; }
 .answer__body th { font-weight: 500; }
+.bench__table td { white-space: nowrap; } .bench__table th + *, .bench__table td { padding-left: 12px; }
