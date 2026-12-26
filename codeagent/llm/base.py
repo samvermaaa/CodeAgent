@@ -9,6 +9,7 @@ Message format (provider adapters translate it):
 
 from __future__ import annotations
 
+import itertools
 import logging
 import re
 import time
@@ -68,7 +69,7 @@ def _status(exc: Exception) -> int | None:
 class LLMClient(ABC):
     provider: str = "?"
     model: str = "?"
-    max_retries: int = 4
+    max_retries: int = 5  # waits add up to a minute, the usual rate-limit window
     give_up_at: float | None = None  # time.monotonic(): no retry sleeps past this moment
 
     def timeout(self) -> float:
@@ -81,7 +82,7 @@ class LLMClient(ABC):
 
     def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> LLMResponse:
         """Call the provider, retrying rate limits / transient errors with exponential backoff."""
-        for attempt in range(self.max_retries + 1):
+        for attempt in itertools.count():
             if self.running_out(0):
                 raise LLMError("The time limit for this request was reached")
             try:
@@ -93,16 +94,16 @@ class LLMClient(ABC):
                 transient = status in RETRYABLE_STATUS or type(exc).__name__ in (
                     "APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout", "ReadTimeout", "WriteTimeout",
                     "RemoteProtocolError", "ReadError", "ServerError")
-                if not transient or attempt == self.max_retries:
+                patient = status == 429 and self.give_up_at is not None  # a request with a deadline waits until then
+                if not transient or (attempt >= self.max_retries and not patient):
                     raise LLMError(f"{self.provider} call failed: {exc}") from exc
                 asked = re.search(r"retry\w*[\"': ]{1,5}(?:in |after )?(\d+)(?:\.\d+)?\s?s", str(exc), re.IGNORECASE)
-                wait = min(max(2 ** (attempt + 1), int(asked.group(1)) + 1 if asked else 0), MAX_WAIT)
+                wait = min(max(min(2 ** (attempt + 1), 32), int(asked.group(1)) + 1 if asked else 0), MAX_WAIT)
                 if self.give_up_at is not None and time.monotonic() + wait > self.give_up_at:
                     raise LLMError(f"{self.provider} is busy, try again in a minute: {exc}") from exc
                 logger.warning("%s returned %s; retry %d/%d in %ds", self.provider, status, attempt + 1,
                                self.max_retries, wait)
                 time.sleep(wait)
-        raise AssertionError("unreachable")
 
     @abstractmethod
     def _chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> LLMResponse: ...

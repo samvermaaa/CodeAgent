@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ from eval.agent import _post
 from eval.common import EVAL_DIR, RESULTS_DIR, checkout, load_datasets
 
 DEV = "founderos"
+NO_ANSWER = re.compile(r"call failed|is busy|time limit")
 
 
 def main() -> None:
@@ -50,7 +52,7 @@ def main() -> None:
     partial = RESULTS_DIR / f"_{args.out}.partial.jsonl"
     RESULTS_DIR.mkdir(exist_ok=True)
     kept = [json.loads(x) for x in partial.read_text(encoding="utf-8").splitlines()] if args.resume and partial.exists() else []
-    done = {r["id"]: r for r in kept}
+    done = {r["id"]: r for r in kept if not NO_ANSWER.search(r["reason"])}
     if not args.resume:
         partial.unlink(missing_ok=True)
     lock = threading.Lock()
@@ -73,6 +75,8 @@ def main() -> None:
                    "verdict": top["verdict"], "text": item["text"], "reason": top.get("reason", ""), "quote": top.get("quote", ""),
                    "why": item["why"], "seconds": round(time.perf_counter() - t0, 1), "model": rep["model"],
                    "tokens": rep["usage"]["input_tokens"] + rep["usage"]["output_tokens"]}
+            if row["verdict"] == "unchecked" and NO_ANSWER.search(row["reason"]):  # the model service refused: no verdict yet
+                raise LLMError(row["reason"])
             good = row["verdict"] in ("supported", "miscited") if row["label"] else row["verdict"] == "contradicted"
             print(f"{'ok  ' if good else 'MISS'} {row['id']:14} {str(row['label']):5} -> {row['verdict']:12} {row['seconds']}s", flush=True)
             with lock, partial.open("a", encoding="utf-8") as f:

@@ -13,7 +13,7 @@ from codeagent.claims import extract_claims, parse_citations
 from codeagent.config import get_settings
 from codeagent.index import build_index
 from codeagent.llm import LLMResponse
-from codeagent.llm.base import LLMClient
+from codeagent.llm.base import LLMClient, LLMError
 from codeagent.sources import open_source
 from tests.conftest import HashEmbedder
 
@@ -144,3 +144,25 @@ def test_missing_extras_say_how_to_install_them(monkeypatch):
     monkeypatch.setattr("codeagent.mcp_server.build_server", fail)
     r = CliRunner().invoke(cli.app, ["mcp"])
     assert r.exit_code == 2 and "codeagent[mcp]" in r.output and "Traceback" not in r.output
+
+
+def test_a_rate_limit_is_waited_out_while_there_is_time(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr("codeagent.llm.base.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("codeagent.llm.base.time.sleep", lambda s: now.__setitem__(0, now[0] + s))
+
+    class Limited(LLMClient):
+        def _chat(self, messages, tools=None):
+            if now[0] < 150:
+                exc = RuntimeError("Too many requests")
+                exc.status_code = 429
+                raise exc
+            return LLMResponse("ok")
+
+    llm = Limited()
+    llm.give_up_at = 240
+    assert llm.chat([]).content == "ok" and now[0] < 185
+    now[0], llm.give_up_at = 0.0, 100
+    with pytest.raises(LLMError):
+        llm.chat([])
+    assert now[0] <= 100
