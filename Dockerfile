@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY codeagent ./codeagent
-RUN pip install --no-cache-dir ".[anthropic,mcp]"
+RUN pip install --no-cache-dir ".[mcp]"
 RUN useradd --create-home agent
 USER agent
 ENV CODEAGENT_CACHE=/home/agent/.codeagent EMBEDDER=none ALLOW_LOCAL_PATHS=0 MAX_CACHED_REPOS=50

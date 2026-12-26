@@ -57,6 +57,10 @@ class LLMError(RuntimeError):
     pass
 
 
+class KeyRefused(LLMError):
+    """No call with this key will work, so nothing is gained by going on."""
+
+
 def clean(text: str) -> str:
     """Models sometimes send half an emoji, which no file, terminal or HTTP reply can encode."""
     return text.encode("utf-8", "replace").decode("utf-8")
@@ -159,6 +163,8 @@ class LLMClient(ABC):
                     "APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout", "ReadTimeout", "WriteTimeout",
                     "RemoteProtocolError", "ReadError", "ServerError")
                 patient = status == 429 and self.give_up_at is not None  # a request with a deadline waits until then
+                if status in (401, 403) or re.search(r"api key not valid|invalid api key", str(exc), re.IGNORECASE):
+                    raise KeyRefused(f"{self.provider} refused the API key. Check that it is complete and belongs to {self.provider}") from exc
                 if not transient or (attempt >= self.max_retries and not patient):
                     raise LLMError(f"{self.provider} call failed: {exc}") from exc
                 asked = re.search(r"retry\w*[\"': ]{1,5}(?:in |after )?(\d+)(?:\.\d+)?\s?s", str(exc), re.IGNORECASE)

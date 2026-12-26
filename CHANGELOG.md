@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.1
+
+- Anthropic works out of the box. Its package was an extra, which the hosted demo did not install.
+- A model key that the provider refuses stops the check at once with a clear message, instead of leaving every statement
+  unchecked.
+
 ## 3.1.0
 
 - The site carries on when the connection drops: a returning page rejoins the check that is still running, and if that

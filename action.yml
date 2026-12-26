@@ -35,7 +35,7 @@ runs:
       env: { ACTION_PATH: "${{ github.action_path }}" }
       run: |
         python -I -m venv "$RUNNER_TEMP/codeagent"
-        "$RUNNER_TEMP/codeagent/bin/pip" install --quiet "$ACTION_PATH[anthropic]"
+        "$RUNNER_TEMP/codeagent/bin/pip" install --quiet "$ACTION_PATH"
     - shell: bash
       env:  # inputs reach the script as variables, never as code
         IN_FILES: ${{ inputs.files }}

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "codeagent"
-version = "3.1.0"
+version = "3.1.1"
 description = "Check whether what an AI answer, README or pull request says about your code is true. Also answers questions about any repo with cited code. CLI, API, MCP server and GitHub Action."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -36,14 +36,15 @@ dependencies = [
   "tree-sitter-java>=0.23",
   "google-genai>=1.0",
   "openai>=1.40",
+  "anthropic>=0.40",
 ]
 
 [project.optional-dependencies]
 local = ["sentence-transformers>=3.0"]
-anthropic = ["anthropic>=0.40"]
+anthropic = []  # part of the base install since 3.1.1; kept so that older instructions still work
 mcp = ["mcp>=2.0"]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
-all = ["codeagent[local,anthropic,mcp,dev]"]
+all = ["codeagent[local,mcp,dev]"]
 
 [project.scripts]
 codeagent = "codeagent.cli:main"

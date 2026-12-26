@@ -1,4 +1,4 @@
-"""Anthropic Claude via the Messages API (install the `anthropic` extra)."""
+"""Anthropic Claude via the Messages API."""
 
 from __future__ import annotations
 

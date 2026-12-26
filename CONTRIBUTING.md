@@ -7,7 +7,7 @@ Thanks for helping. Small, tested changes get merged fastest.
 ```bash
 git clone https://github.com/samvermaaa/CodeAgent && cd CodeAgent
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e ".[dev,mcp,anthropic]"
+pip install -e ".[dev,mcp]"
 pytest                                            # no network or API key needed
 ruff check codeagent eval tests api
 ```

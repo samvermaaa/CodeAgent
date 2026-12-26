@@ -26,16 +26,13 @@ Try both at **<https://codeagent-app.vercel.app>**.
 
 ```bash
 pip install git+https://github.com/samvermaaa/CodeAgent
-export GEMINI_API_KEY=...            # or OPENAI_API_KEY with LLM_PROVIDER=openai
+export GEMINI_API_KEY=...            # or LLM_PROVIDER=openai / anthropic with its key
 
 codeagent verify README.md -r .                                             # is my README still true?
 pbpaste | codeagent verify -r spf13/cobra                                   # a copied answer (Windows: Get-Clipboard)
 codeagent ask "How is the bash completion script generated?" -r spf13/cobra
 codeagent assess -r . --format sarif -o codeagent.sarif                     # static report, no model
 ```
-
-For Claude, install `"codeagent[anthropic] @ git+https://github.com/samvermaaa/CodeAgent"` and set `ANTHROPIC_API_KEY`
-and `LLM_PROVIDER=anthropic`.
 
 No key? `codeagent verify --static` still checks that every cited file and line exists. Any OpenAI-compatible
 endpoint works, including a local one. Settings can live in `~/.config/codeagent/.env`
@@ -56,7 +53,7 @@ the evidence and the rules to the assistant's own model. The other tools are `se
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: samvermaaa/CodeAgent@v3.1.0
+- uses: samvermaaa/CodeAgent@v3.1.1
   with:
     files: |
       README.md

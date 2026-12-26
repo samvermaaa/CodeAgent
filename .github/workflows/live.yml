@@ -3,6 +3,7 @@ name: live site
 on:
   workflow_dispatch:
   push:
+    branches: [main]  # each run spends the demo's model quota
     paths: [".github/workflows/live.yml", "eval/live.py", "codeagent/api.py"]
 permissions:
   contents: read

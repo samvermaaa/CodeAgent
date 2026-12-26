@@ -31,7 +31,7 @@ from urllib.parse import quote as url_quote
 from codeagent.chunking import language_for, split_lines
 from codeagent.claims import _BARE_FILES, Citation, Claim, extract_claims, strip_citations
 from codeagent.index import RepoIndex, tokenize
-from codeagent.llm.base import LLMClient, LLMError, Usage, clean
+from codeagent.llm.base import KeyRefused, LLMClient, LLMError, Usage, clean
 from codeagent.profile import is_test_path
 from codeagent.refs import code_text, occurrences
 from codeagent.safety import resolve_inside
@@ -702,6 +702,8 @@ class Verifier:
         """One batch that breaks must not cost the reader the others."""
         try:
             return stage(batch, packs, results)
+        except KeyRefused:
+            raise
         except Exception:  # noqa: BLE001 - a bug here ends up in the log and as "unchecked"
             logger.exception("checking %d statements failed", len(batch))
             return [self._one_vote(c, packs[c.id], results[c.id]) if c.id in results else
@@ -723,6 +725,8 @@ class Verifier:
             prompt = body if len(left) == len(batch) else "\n\n".join(packs[c.id].render() for c in left)
             try:
                 resp = self._chat([{"role": "system", "content": JUDGE}, {"role": "user", "content": prompt}])
+            except KeyRefused:
+                raise
             except LLMError as exc:
                 error = str(exc)[:200]
                 break

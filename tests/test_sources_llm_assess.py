@@ -92,3 +92,23 @@ def test_assess_finds_seeded_issues_and_renders(index):
     assert "## Findings" in md and "config/settings.py:1" in md
     sarif = A.to_sarif(report)
     assert sarif["version"] == "2.1.0" and sarif["runs"][0]["results"]
+
+
+@pytest.mark.parametrize("status,text", [(401, "Incorrect API key provided: sk-ab***yz"), (400, "API key not valid. Please pass a valid API key.")])
+def test_a_refused_key_stops_the_check(index, status, text):
+    from codeagent.llm import KeyRefused, LLMClient
+    from codeagent.verify import Verifier
+
+    class Refused(LLMClient):
+        provider, tries = "openai", 0
+
+        def _chat(self, messages, tools=None):
+            self.tries += 1
+            exc = RuntimeError(text)
+            exc.status_code = status
+            raise exc
+
+    llm = Refused()
+    with pytest.raises(KeyRefused, match="openai refused the API key") as got:
+        Verifier(index, llm).check("`login` returns None.")
+    assert llm.tries == 1 and "sk-ab" not in str(got.value)

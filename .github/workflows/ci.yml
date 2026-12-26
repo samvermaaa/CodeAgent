@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -e ".[dev,mcp,anthropic]"
+      - run: pip install -e ".[dev,mcp]"
       - run: ruff check codeagent eval tests api
       - run: pytest
 

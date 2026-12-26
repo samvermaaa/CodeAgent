@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from codeagent.config import Settings
-from codeagent.llm.base import LLMClient, LLMError, LLMResponse, ToolCall, Usage
+from codeagent.llm.base import KeyRefused, LLMClient, LLMError, LLMResponse, ToolCall, Usage
 
-__all__ = ["LLMClient", "LLMError", "LLMResponse", "ToolCall", "Usage", "create_llm", "ScriptedLLM"]
+__all__ = ["KeyRefused", "LLMClient", "LLMError", "LLMResponse", "ToolCall", "Usage", "create_llm", "ScriptedLLM"]
 
 
 def create_llm(settings: Settings) -> LLMClient:
